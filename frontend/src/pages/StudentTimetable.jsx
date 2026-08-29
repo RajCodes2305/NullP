@@ -229,30 +229,42 @@ function StudentTimetable() {
 
 
 <nav>
+                <button
+                    onClick={() =>
+                        window.location.href = "/student"
+                    }
+                >
+                    Attendance
+                </button>
 
-    <button
-        onClick={() =>
-            window.location.href = "/student"
-        }
-    >
-        Attendance
-    </button>
+                <button
+                    onClick={() =>
+                        window.location.href = "/student/stats"
+                    }
+                >
+                    Attendance Stats
+                </button>
 
+                <button className="nav-active">
+                    Timetable
+                </button>
 
-    <button className="nav-active">
-        Timetable
-    </button>
+                <button
+                    onClick={() =>
+                        window.location.href = "/student/today"
+                    }
+                >
+                    Today
+                </button>
 
-
-    <button
-        onClick={() =>
-            window.location.href = "/student/today"
-        }
-    >
-        Today
-    </button>
-
-</nav>
+                <button
+                    onClick={() =>
+                        window.location.href = "/notices"
+                    }
+                >
+                    Notices
+                </button>
+            </nav>
 
 
             <button

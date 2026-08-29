@@ -67,11 +67,11 @@ function Signup() {
             }
 
             setMessage(
-                "Account created successfully! Redirecting..."
+                "Account created successfully! Redirecting to login..."
             );
 
             setTimeout(() => {
-                navigate("/");
+                navigate("/login");
             }, 1500);
 
         }
@@ -501,7 +501,7 @@ function Signup() {
 
                     <button
                         type="button"
-                        onClick={() => navigate("/")}
+                        onClick={() => navigate("/login")}
                     >
 
                         Sign in

@@ -1,1057 +1,439 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
+
 function AdminTimetable() {
 
     const navigate = useNavigate();
 
+    const [subjects, setSubjects] = useState([]);
     const [timetable, setTimetable] = useState([]);
 
-    const [subjects, setSubjects] = useState([]);
-
-    const [loading, setLoading] = useState(true);
-
-    const [saving, setSaving] = useState(false);
-
-    const [error, setError] = useState("");
-
-    const [message, setMessage] = useState("");
-
-
-    // ======================================
-    // FORM
-    // ======================================
-
     const [form, setForm] = useState({
-
         subject_id: "",
         division: "",
         day_of_week: "Monday",
-        start_time: "",
-        end_time: "",
+        slot: "",
         room: ""
-
     });
 
+    const [editingId, setEditingId] = useState(null);
+    const [message, setMessage] = useState("");
+    const [error, setError] = useState("");
+    const [loading, setLoading] = useState(false);
+    const [filterDivision, setFilterDivision] = useState("");
+    const [divisions, setDivisions] = useState([]);
 
-    // ======================================
+    const storedUser = localStorage.getItem("nullsync_user");
+    const user = storedUser ? JSON.parse(storedUser) : null;
+
+    const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+    // Fixed 1-hour time slots
+    const slots = [
+        { value: "08:00-09:00", label: "8:00 - 9:00",   start: "08:00", end: "09:00" },
+        { value: "09:00-10:00", label: "9:00 - 10:00",  start: "09:00", end: "10:00" },
+        { value: "10:00-11:00", label: "10:00 - 11:00", start: "10:00", end: "11:00" },
+        { value: "11:00-12:00", label: "11:00 - 12:00", start: "11:00", end: "12:00" },
+        { value: "12:00-13:00", label: "12:00 - 1:00",  start: "12:00", end: "13:00" },
+        { value: "13:00-14:00", label: "1:00 - 2:00",   start: "13:00", end: "14:00" },
+        { value: "14:00-15:00", label: "2:00 - 3:00",   start: "14:00", end: "15:00" },
+        { value: "15:00-16:00", label: "3:00 - 4:00",   start: "15:00", end: "16:00" },
+        { value: "16:00-17:00", label: "4:00 - 5:00",   start: "16:00", end: "17:00" }
+    ];
+
+    const gridTimeSlots = ["08:00", "09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00"];
+
+    // Helper: get slot value from start_time
+    const getSlotValue = (startTime) => {
+        const t = startTime.substring(0, 5);
+        const found = slots.find(s => s.start === t);
+        return found ? found.value : "";
+    };
+
+
+    // ==========================================
     // LOAD DATA
-    // ======================================
+    // ==========================================
 
-    const loadData = async () => {
-
+    const loadSubjects = async () => {
         try {
+            const res = await fetch("http://localhost:5000/api/admin/subjects");
+            const data = await res.json();
+            if (data.success) setSubjects(data.subjects);
+        } catch (e) { console.error(e); }
+    };
 
-            setLoading(true);
-
-            setError("");
-
-
-            const [
-                timetableResponse,
-                subjectsResponse
-            ] = await Promise.all([
-
-                fetch(
-                    "http://localhost:5000/api/timetable"
-                ),
-
-                fetch(
-                    "http://localhost:5000/api/admin/subjects"
-                )
-
-            ]);
-
-
-            const timetableData =
-                await timetableResponse.json();
-
-            const subjectsData =
-                await subjectsResponse.json();
-
-
-            if (!timetableData.success) {
-
-                throw new Error(
-                    timetableData.message ||
-                    "Failed to load timetable."
-                );
-
+    const loadTimetable = async () => {
+        try {
+            const res = await fetch("http://localhost:5000/api/timetable");
+            const data = await res.json();
+            if (data.success) {
+                setTimetable(data.timetable);
+                const divs = [...new Set(data.timetable.map(t => t.division))].sort();
+                setDivisions(divs);
+                setFilterDivision(prev => prev || (divs.length > 0 ? divs[0] : ""));
             }
+        } catch (e) { console.error(e); }
+    };
+
+    useEffect(() => { loadSubjects(); loadTimetable(); }, []);
 
 
-            if (!subjectsData.success) {
+    // ==========================================
+    // FORM HANDLERS
+    // ==========================================
 
-                throw new Error(
-                    subjectsData.message ||
-                    "Failed to load subjects."
-                );
+    const handleChange = (e) => {
+        setMessage(""); setError("");
+        setForm(prev => ({ ...prev, [e.target.name]: e.target.value }));
+    };
 
-            }
+    const resetForm = () => {
+        setForm({ subject_id: "", division: "", day_of_week: "Monday", slot: "", room: "" });
+        setEditingId(null); setMessage(""); setError("");
+    };
+
+    const startEdit = (item) => {
+        setForm({
+            subject_id: String(item.subject_id),
+            division: item.division,
+            day_of_week: item.day_of_week,
+            slot: getSlotValue(item.start_time),
+            room: item.room || ""
+        });
+        setEditingId(item.id);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+    };
 
 
-            setTimetable(
-                timetableData.timetable
-            );
+    // ==========================================
+    // SUBMIT
+    // ==========================================
 
-            setSubjects(
-                subjectsData.subjects
-            );
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+        setMessage(""); setError(""); setLoading(true);
 
-        }
-
-        catch (err) {
-
-            console.error(err);
-
-            setError(
-                err.message ||
-                "Unable to load timetable."
-            );
-
-        }
-
-        finally {
-
+        // Resolve slot to start/end times
+        const selectedSlot = slots.find(s => s.value === form.slot);
+        if (!selectedSlot) {
+            setError("Please select a valid time slot.");
             setLoading(false);
-
-        }
-
-    };
-
-
-    useEffect(() => {
-
-        loadData();
-
-    }, []);
-
-
-    // ======================================
-    // FORM CHANGE
-    // ======================================
-
-    const handleChange = (event) => {
-
-        const {
-            name,
-            value
-        } = event.target;
-
-
-        setForm((previous) => ({
-
-            ...previous,
-
-            [name]: value
-
-        }));
-
-    };
-
-
-    // ======================================
-    // ADD TIMETABLE ENTRY
-    // ======================================
-
-    const handleSubmit = async (event) => {
-
-        event.preventDefault();
-
-        setError("");
-
-        setMessage("");
-
-
-        if (
-            !form.subject_id ||
-            !form.division ||
-            !form.day_of_week ||
-            !form.start_time ||
-            !form.end_time
-        ) {
-
-            setError(
-                "Please fill all required fields."
-            );
-
             return;
-
         }
-
 
         try {
+            const isEditing = Boolean(editingId);
+            const url = isEditing
+                ? `http://localhost:5000/api/timetable/${editingId}`
+                : "http://localhost:5000/api/timetable";
 
-            setSaving(true);
-
-
-            const response = await fetch(
-                "http://localhost:5000/api/timetable",
-                {
-                    method: "POST",
-
-                    headers: {
-                        "Content-Type":
-                            "application/json"
-                    },
-
-                    body: JSON.stringify({
-
-                        subject_id:
-                            Number(form.subject_id),
-
-                        division:
-                            form.division,
-
-                        day_of_week:
-                            form.day_of_week,
-
-                        start_time:
-                            form.start_time,
-
-                        end_time:
-                            form.end_time,
-
-                        room:
-                            form.room
-
-                    })
-
-                }
-            );
-
-
-            const data =
-                await response.json();
-
-
-            if (!data.success) {
-
-                throw new Error(
-                    data.message ||
-                    "Failed to add timetable entry."
-                );
-
-            }
-
-
-            setMessage(
-                "Timetable entry added successfully."
-            );
-
-
-            setForm({
-
-                subject_id: "",
-                division: "",
-                day_of_week: "Monday",
-                start_time: "",
-                end_time: "",
-                room: ""
-
+            const res = await fetch(url, {
+                method: isEditing ? "PUT" : "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    subject_id: form.subject_id,
+                    division: form.division,
+                    day_of_week: form.day_of_week,
+                    start_time: selectedSlot.start,
+                    end_time: selectedSlot.end,
+                    room: form.room
+                })
             });
 
-
-            await loadData();
-
-        }
-
-        catch (err) {
-
-            console.error(err);
-
-            setError(
-                err.message ||
-                "Failed to add timetable entry."
-            );
-
-        }
-
-        finally {
-
-            setSaving(false);
-
-        }
-
-    };
-
-
-    // ======================================
-    // DELETE ENTRY
-    // ======================================
-
-    const handleDelete = async (id) => {
-
-        setError("");
-
-        setMessage("");
-
-
-        const confirmed =
-            window.confirm(
-                "Delete this timetable entry?"
-            );
-
-
-        if (!confirmed) {
-            return;
-        }
-
-
-        try {
-
-            const response = await fetch(
-                `http://localhost:5000/api/timetable/${id}`,
-                {
-                    method: "DELETE"
-                }
-            );
-
-
-            const data =
-                await response.json();
-
+            const data = await res.json();
 
             if (!data.success) {
-
-                throw new Error(
-                    data.message ||
-                    "Failed to delete timetable entry."
-                );
-
+                if (data.conflicts && data.conflicts.length > 0) {
+                    setError(data.conflicts.map(c => c.message).join("\n"));
+                } else {
+                    setError(data.message);
+                }
+                return;
             }
 
-
-            setMessage(
-                "Timetable entry deleted successfully."
-            );
-
-
-            await loadData();
-
+            setMessage(isEditing ? "Entry updated." : "Entry added.");
+            resetForm(); loadTimetable();
+        } catch (err) {
+            setError("Unable to connect to the server.");
+        } finally {
+            setLoading(false);
         }
-
-        catch (err) {
-
-            console.error(err);
-
-            setError(
-                err.message ||
-                "Failed to delete timetable entry."
-            );
-
-        }
-
     };
 
 
-    // ======================================
-    // LOGOUT
-    // ======================================
+    // ==========================================
+    // DELETE
+    // ==========================================
+
+    const deleteTimetable = async (id) => {
+        if (!window.confirm("Delete this timetable entry?")) return;
+        try {
+            const res = await fetch(`http://localhost:5000/api/timetable/${id}`, { method: "DELETE" });
+            const data = await res.json();
+            if (data.success) { setMessage("Entry deleted."); loadTimetable(); }
+        } catch (e) { console.error(e); }
+    };
+
+
+    // ==========================================
+    // EXPORT
+    // ==========================================
+
+    const downloadReport = () => {
+        window.location.href = "http://localhost:5000/api/reports/admin/overall";
+    };
+
 
     const logout = () => {
-
-        localStorage.removeItem(
-            "nullsync_user"
-        );
-
+        localStorage.removeItem("nullsync_user");
         navigate("/");
-
     };
 
 
-    // ======================================
-    // LOADING
-    // ======================================
+    // ==========================================
+    // GRID HELPERS
+    // ==========================================
 
-    if (loading) {
+    const filteredTimetable = filterDivision
+        ? timetable.filter(t => t.division === filterDivision)
+        : [];
 
-        return (
-
-            <div className="app-shell">
-
-                <main className="main">
-
-                    <h2>
-                        Loading Timetable...
-                    </h2>
-
-                </main>
-
-            </div>
-
+    const getClass = (day, time) =>
+        filteredTimetable.find(item =>
+            item.start_time.substring(0, 5) === time && item.day_of_week === day
         );
 
-    }
+
+    // ==========================================
+    // SIDEBAR
+    // ==========================================
+
+    const Sidebar = () => (
+        <aside className="sidebar">
+            <div className="brand">Null<span>Sync</span></div>
+            <div className="role-pill">ADMIN</div>
+            <nav>
+                <button onClick={() => navigate("/admin")}>Dashboard</button>
+                <button onClick={() => navigate("/admin?tab=students")}>Students</button>
+                <button onClick={() => navigate("/admin?tab=faculty")}>Faculty</button>
+                <button onClick={() => navigate("/admin?tab=subjects")}>Subjects</button>
+                <button className="nav-active">Timetable</button>
+                <button onClick={() => window.location.href = "/notices"}>Notices</button>
+            </nav>
+            <button className="logout" onClick={logout}>Logout</button>
+        </aside>
+    );
 
 
-    // ======================================
-    // DASHBOARD
-    // ======================================
+    // ==========================================
+    // RENDER
+    // ==========================================
 
     return (
-
         <div className="app-shell">
-
-
-            {/* ==================================
-                SIDEBAR
-            ================================== */}
-
-            <aside className="sidebar">
-
-                <div className="brand">
-
-                    Null<span>Sync</span>
-
-                </div>
-
-
-                <div className="role-pill">
-
-                    ADMIN
-
-                </div>
-
-
-                <nav>
-
-                    <button
-                        onClick={() =>
-                            navigate("/admin")
-                        }
-                    >
-                        Dashboard
-                    </button>
-
-
-                    <button
-                        onClick={() =>
-                            navigate("/admin")
-                        }
-                    >
-                        Students
-                    </button>
-
-
-                    <button
-                        onClick={() =>
-                            navigate("/admin")
-                        }
-                    >
-                        Faculty
-                    </button>
-
-
-                    <button
-                        onClick={() =>
-                            navigate("/admin")
-                        }
-                    >
-                        Subjects
-                    </button>
-
-
-                    <button
-                        className="nav-active"
-                    >
-                        Timetable
-                    </button>
-
-                </nav>
-
-
-                <button
-                    className="logout"
-                    onClick={logout}
-                >
-                    Logout
-                </button>
-
-            </aside>
-
-
-            {/* ==================================
-                MAIN
-            ================================== */}
-
+            <Sidebar />
             <main className="main">
 
-
-                {/* HEADER */}
-
                 <header className="page-header">
-
                     <div>
-
-                        <h1>
-                            Timetable Management
-                        </h1>
-
-                        <p>
-                            Create and manage class
-                            schedules.
-                        </p>
-
+                        <h1>Timetable Management</h1>
+                        <p>Create and manage the college timetable</p>
                     </div>
-
+                    <div className="user-mini">
+                        {user ? user.name : "Admin"}
+                        <small>Administrator</small>
+                    </div>
                 </header>
 
 
-                {/* ==================================
-                    MESSAGES
-                ================================== */}
+                {/* ADD / EDIT FORM */}
+                <div className="panel">
+                    <h2>{editingId ? "Edit Timetable Entry" : "Add Timetable Entry"}</h2>
+                    <p className="muted" style={{ marginBottom: "20px" }}>
+                        {editingId
+                            ? "Update the schedule for this class."
+                            : "Select a division first, then pick a day and time slot to schedule a subject."}
+                    </p>
 
-                {error && (
-
-                    <div
-                        className="error-message"
-                        style={{
-                            marginBottom: "20px"
-                        }}
-                    >
-                        {error}
-                    </div>
-
-                )}
-
-
-                {message && (
-
-                    <div
-                        style={{
-                            marginBottom: "20px",
-                            padding: "12px 16px",
-                            borderRadius: "8px",
-                            background: "#dcfce7",
-                            color: "#166534",
-                            fontWeight: "600"
-                        }}
-                    >
-                        {message}
-                    </div>
-
-                )}
-
-
-                {/* ==================================
-                    ADD CLASS
-                ================================== */}
-
-                <section className="panel">
-
-                    <div className="panel-head">
-
-                        <div>
-
-                            <h2>
-                                Add Timetable Class
-                            </h2>
-
-                            <p className="muted">
-                                Add a class to the
-                                timetable.
-                            </p>
-
-                        </div>
-
-                    </div>
-
-
-                    <form
-                        onSubmit={handleSubmit}
-                        style={{
-                            display: "grid",
-                            gridTemplateColumns:
-                                "repeat(2, 1fr)",
-                            gap: "16px"
-                        }}
-                    >
-
-
-                        {/* SUBJECT */}
-
-                        <div>
-
-                            <label>
-                                Subject *
-                            </label>
-
-                            <select
-                                name="subject_id"
-                                value={
-                                    form.subject_id
-                                }
-                                onChange={
-                                    handleChange
-                                }
-                                required
-                                style={{
-                                    width: "100%",
-                                    marginTop: "6px",
-                                    padding: "10px"
-                                }}
-                            >
-
-                                <option value="">
-                                    Select Subject
-                                </option>
-
-
-                                {subjects.map(
-                                    (subject) => (
-
-                                        <option
-                                            key={
-                                                subject.id
-                                            }
-                                            value={
-                                                subject.id
-                                            }
-                                        >
-
-                                            {
-                                                subject.subject_code
-                                            }
-                                            {" - "}
-                                            {
-                                                subject.subject_name
-                                            }
-
-                                        </option>
-
-                                    )
-                                )}
-
-                            </select>
-
-                        </div>
-
-
-                        {/* DIVISION */}
-
-                        <div>
-
-                            <label>
-                                Division *
-                            </label>
-
+                    <form onSubmit={handleSubmit} className="timetable-form">
+                        <div className="timetable-form-group">
+                            <label>Division *</label>
                             <input
                                 type="text"
                                 name="division"
-                                value={
-                                    form.division
-                                }
-                                onChange={
-                                    handleChange
-                                }
-                                placeholder="Example: A"
+                                placeholder="e.g. A"
+                                value={form.division}
+                                onChange={handleChange}
                                 required
-                                style={{
-                                    width: "100%",
-                                    marginTop: "6px",
-                                    padding: "10px"
-                                }}
                             />
-
                         </div>
 
-
-                        {/* DAY */}
-
-                        <div>
-
-                            <label>
-                                Day *
-                            </label>
-
-                            <select
-                                name="day_of_week"
-                                value={
-                                    form.day_of_week
-                                }
-                                onChange={
-                                    handleChange
-                                }
-                                required
-                                style={{
-                                    width: "100%",
-                                    marginTop: "6px",
-                                    padding: "10px"
-                                }}
-                            >
-
-                                <option>
-                                    Monday
-                                </option>
-
-                                <option>
-                                    Tuesday
-                                </option>
-
-                                <option>
-                                    Wednesday
-                                </option>
-
-                                <option>
-                                    Thursday
-                                </option>
-
-                                <option>
-                                    Friday
-                                </option>
-
-                                <option>
-                                    Saturday
-                                </option>
-
+                        <div className="timetable-form-group">
+                            <label>Day *</label>
+                            <select name="day_of_week" value={form.day_of_week} onChange={handleChange} required>
+                                {days.map(d => <option key={d} value={d}>{d}</option>)}
                             </select>
-
                         </div>
 
+                        <div className="timetable-form-group">
+                            <label>Time Slot *</label>
+                            <select name="slot" value={form.slot} onChange={handleChange} required>
+                                <option value="">Select a 1-hour slot</option>
+                                {slots.map(s => (
+                                    <option key={s.value} value={s.value}>{s.label}</option>
+                                ))}
+                            </select>
+                        </div>
 
-                        {/* ROOM */}
+                        <div className="timetable-form-group">
+                            <label>Subject *</label>
+                            <select name="subject_id" value={form.subject_id} onChange={handleChange} required>
+                                <option value="">Select subject</option>
+                                {subjects.map(s => (
+                                    <option key={s.id} value={s.id}>
+                                        {s.subject_code} - {s.subject_name}
+                                        {s.faculty_name ? ` (${s.faculty_name})` : ""}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
 
-                        <div>
-
-                            <label>
-                                Room
-                            </label>
-
+                        <div className="timetable-form-group">
+                            <label>Room / Lab</label>
                             <input
                                 type="text"
                                 name="room"
-                                value={
-                                    form.room
-                                }
-                                onChange={
-                                    handleChange
-                                }
-                                placeholder="Example: Room 301"
-                                style={{
-                                    width: "100%",
-                                    marginTop: "6px",
-                                    padding: "10px"
-                                }}
+                                placeholder="e.g. Room 301"
+                                value={form.room}
+                                onChange={handleChange}
                             />
-
                         </div>
 
+                        {error && (
+                            <div className="timetable-error">
+                                <strong style={{ display: "block", marginBottom: "4px" }}>
+                                    Cannot save - conflicts detected:
+                                </strong>
+                                {error}
+                            </div>
+                        )}
 
-                        {/* START TIME */}
+                        {message && <div className="timetable-success">{message}</div>}
 
-                        <div>
-
-                            <label>
-                                Start Time *
-                            </label>
-
-                            <input
-                                type="time"
-                                name="start_time"
-                                value={
-                                    form.start_time
-                                }
-                                onChange={
-                                    handleChange
-                                }
-                                required
-                                style={{
-                                    width: "100%",
-                                    marginTop: "6px",
-                                    padding: "10px"
-                                }}
-                            />
-
-                        </div>
-
-
-                        {/* END TIME */}
-
-                        <div>
-
-                            <label>
-                                End Time *
-                            </label>
-
-                            <input
-                                type="time"
-                                name="end_time"
-                                value={
-                                    form.end_time
-                                }
-                                onChange={
-                                    handleChange
-                                }
-                                required
-                                style={{
-                                    width: "100%",
-                                    marginTop: "6px",
-                                    padding: "10px"
-                                }}
-                            />
-
-                        </div>
-
-
-                        {/* SUBMIT */}
-
-                        <div
-                            style={{
-                                gridColumn:
-                                    "1 / -1"
-                            }}
-                        >
-
-                            <button
-                                type="submit"
-                                className="primary"
-                                disabled={saving}
-                            >
-
-                                {saving
-                                    ? "Adding..."
-                                    : "Add Class"
-                                }
-
+                        <div className="timetable-form-actions">
+                            <button type="submit" className="primary" disabled={loading}>
+                                {loading ? "Saving..." : editingId ? "Update Entry" : "+ Add Timetable Entry"}
                             </button>
-
+                            {editingId && (
+                                <button type="button" className="secondary" onClick={resetForm}>
+                                    Cancel
+                                </button>
+                            )}
                         </div>
-
                     </form>
+                </div>
 
-                </section>
 
-
-                {/* ==================================
-                    TIMETABLE
-                ================================== */}
-
-                <section className="panel">
-
+                {/* WEEKLY GRID */}
+                <div className="panel">
                     <div className="panel-head">
-
                         <div>
-
-                            <h2>
-                                Current Timetable
-                            </h2>
-
+                            <h2>Weekly Timetable</h2>
                             <p className="muted">
-                                All scheduled classes.
+                                {filterDivision
+                                    ? `Schedule for Division ${filterDivision}`
+                                    : "Select a division to view its schedule"}
                             </p>
-
                         </div>
-
+                        <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+                            <select
+                                value={filterDivision}
+                                onChange={e => setFilterDivision(e.target.value)}
+                                style={{ padding: "8px 11px" }}
+                            >
+                                {divisions.length === 0 && <option value="">No divisions yet</option>}
+                                {divisions.map(d => (
+                                    <option key={d} value={d}>Division {d}</option>
+                                ))}
+                            </select>
+                            {filterDivision && <span className="badge">{filteredTimetable.length} classes</span>}
+                        </div>
                     </div>
 
-
-                    <div className="table-wrap">
-
-                        <table>
-
-                            <thead>
-
-                                <tr>
-
-                                    <th>
-                                        Day
-                                    </th>
-
-                                    <th>
-                                        Time
-                                    </th>
-
-                                    <th>
-                                        Subject
-                                    </th>
-
-                                    <th>
-                                        Faculty
-                                    </th>
-
-                                    <th>
-                                        Division
-                                    </th>
-
-                                    <th>
-                                        Room
-                                    </th>
-
-                                    <th>
-                                        Action
-                                    </th>
-
-                                </tr>
-
-                            </thead>
-
-
-                            <tbody>
-
-                                {timetable.length === 0 ? (
-
-                                    <tr>
-
-                                        <td
-                                            colSpan="7"
-                                            style={{
-                                                textAlign:
-                                                    "center"
-                                            }}
-                                        >
-
-                                            No timetable
-                                            entries found.
-
-                                        </td>
-
-                                    </tr>
-
-                                ) : (
-
-                                    timetable.map(
-                                        (item) => (
-
-                                            <tr
-                                                key={
-                                                    item.id
-                                                }
-                                            >
-
-                                                <td>
-                                                    {
-                                                        item.day_of_week
-                                                    }
-                                                </td>
+                    {!filterDivision ? (
+                        <div className="empty-state">
+                            <h3>Select a division</h3>
+                            <p>Pick a division above to view its weekly timetable.</p>
+                        </div>
+                    ) : filteredTimetable.length === 0 ? (
+                        <div className="empty-state">
+                            <h3>No classes scheduled</h3>
+                            <p>Add classes for Division {filterDivision} using the form above.</p>
+                        </div>
+                    ) : (
+                        <div className="weekly-grid-wrapper">
+                            <div className="weekly-grid">
+                                <div className="grid-header time-header">Time</div>
+                                {days.map(day => <div key={day} className="grid-header">{day}</div>)}
+                                {gridTimeSlots.map(time => (
+                                    <React.Fragment key={time}>
+                                        <div className="grid-time">{time}</div>
+                                        {days.map(day => {
+                                            const c = getClass(day, time);
+                                            return (
+                                                <div key={day+time} className="grid-cell">
+                                                    {c && (
+                                                        <div className="class-block">
+                                                            <div className="class-code">{c.subject_code}</div>
+                                                            <div className="class-name">{c.subject_name}</div>
+                                                            <div className="class-faculty">
+                                                                {c.faculty_name || "Faculty not assigned"}
+                                                            </div>
+                                                            <div className="class-details">
+                                                                <span>{c.room || "Room TBD"}</span>
+                                                            </div>
+                                                            <div className="class-actions">
+                                                                <button className="class-edit" onClick={() => startEdit(c)}>
+                                                                    Edit
+                                                                </button>
+                                                                <button className="class-delete" onClick={() => deleteTimetable(c.id)}>
+                                                                    Delete
+                                                                </button>
+                                                            </div>
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            );
+                                        })}
+                                    </React.Fragment>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+                </div>
 
 
-                                                <td>
-
-                                                    {
-                                                        item.start_time?.substring(
-                                                            0,
-                                                            5
-                                                        )
-                                                    }
-
-                                                    {" - "}
-
-                                                    {
-                                                        item.end_time?.substring(
-                                                            0,
-                                                            5
-                                                        )
-                                                    }
-
-                                                </td>
-
-
-                                                <td>
-
-                                                    <strong>
-                                                        {
-                                                            item.subject_code
-                                                        }
-                                                    </strong>
-
-                                                    <br />
-
-                                                    <span className="muted">
-
-                                                        {
-                                                            item.subject_name
-                                                        }
-
-                                                    </span>
-
-                                                </td>
-
-
-                                                <td>
-
-                                                    {
-                                                        item.faculty_name ||
-                                                        "Not Assigned"
-                                                    }
-
-                                                </td>
-
-
-                                                <td>
-
-                                                    {
-                                                        item.division
-                                                    }
-
-                                                </td>
-
-
-                                                <td>
-
-                                                    {
-                                                        item.room ||
-                                                        "TBD"
-                                                    }
-
-                                                </td>
-
-
-                                                <td>
-
-                                                    <button
-                                                        type="button"
-                                                        onClick={() =>
-                                                            handleDelete(
-                                                                item.id
-                                                            )
-                                                        }
-                                                        style={{
-                                                            padding:
-                                                                "7px 12px",
-                                                            borderRadius:
-                                                                "6px",
-                                                            border:
-                                                                "none",
-                                                            cursor:
-                                                                "pointer",
-                                                            background:
-                                                                "#fee2e2",
-                                                            color:
-                                                                "#b91c1c",
-                                                            fontWeight:
-                                                                "600"
-                                                        }}
-                                                    >
-
-                                                        Delete
-
-                                                    </button>
-
-                                                </td>
-
-                                            </tr>
-
-                                        )
-                                    )
-
-                                )}
-
-                            </tbody>
-
-                        </table>
-
+                {/* EXPORT */}
+                <div className="panel">
+                    <div className="panel-head">
+                        <div>
+                            <h2>Reports & Export</h2>
+                            <p className="muted">Download attendance reports as Excel files</p>
+                        </div>
                     </div>
-
-                </section>
-
+                    <p className="muted" style={{ marginBottom: "16px" }}>
+                        Export the complete timetable attendance report.
+                    </p>
+                    <button className="primary" onClick={downloadReport} style={{ padding: "12px 24px" }}>
+                        Download Overall Report (Excel)
+                    </button>
+                </div>
 
             </main>
-
         </div>
-
     );
-
 }
 
 

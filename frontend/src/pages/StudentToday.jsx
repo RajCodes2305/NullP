@@ -232,36 +232,41 @@ function StudentToday() {
 
 
             <nav>
-
                 <button
                     onClick={() =>
                         window.location.href = "/student"
                     }
                 >
-
                     Attendance
-
                 </button>
-
 
                 <button
                     onClick={() =>
-                        window.location.href =
-                        "/student/timetable"
+                        window.location.href = "/student/stats"
                     }
                 >
-
-                    Timetable
-
+                    Attendance Stats
                 </button>
 
+                <button
+                    onClick={() =>
+                        window.location.href = "/student/timetable"
+                    }
+                >
+                    Timetable
+                </button>
 
                 <button className="nav-active">
-
                     Today
-
                 </button>
 
+                <button
+                    onClick={() =>
+                        window.location.href = "/notices"
+                    }
+                >
+                    Notices
+                </button>
             </nav>
 
 

@@ -8,6 +8,8 @@ const authRoutes = require("./routes/auth");
 const attendanceRoutes = require("./routes/attendance");
 const adminRoutes = require("./routes/admin");
 const timetableRoutes = require("./routes/timetable");
+const noticeRoutes = require("./routes/notices");
+const reportRoutes = require("./routes/reports");
 
 const app = express();
 
@@ -24,6 +26,8 @@ app.use("/api/auth", authRoutes);
 app.use("/api/attendance", attendanceRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/timetable", timetableRoutes);
+app.use("/api/notices", noticeRoutes);
+app.use("/api/reports", reportRoutes);
 
 
 // ======================================

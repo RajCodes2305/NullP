@@ -379,7 +379,8 @@ ul {
 
 /* Danger */
 
-.danger-btn {
+.danger-btn,
+.danger {
     background: var(--danger);
 
     color: white;
@@ -389,6 +390,31 @@ ul {
     padding: 10px 15px;
 
     border-radius: 8px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.danger-btn:hover,
+.danger:hover {
+    opacity: 0.85;
+    transform: translateY(-1px);
+}
+
+/* Action buttons in tables */
+
+.table-actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+
+.table-actions .secondary,
+.table-actions .danger {
+    padding: 7px 14px;
+    font-size: 13px;
+    border-radius: 6px;
+    white-space: nowrap;
 }
 
 
@@ -2155,4 +2181,598 @@ button:disabled {
 
     text-decoration: underline;
 
+}
+
+/* ==========================================
+   TIMETABLE FORM STYLES
+========================================== */
+
+.timetable-form {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 16px;
+}
+
+.timetable-form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.timetable-form-group label {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+}
+
+.timetable-form-group input,
+.timetable-form-group select {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--border-dark);
+    border-radius: 8px;
+    font-size: 14px;
+    outline: none;
+    background: white;
+    transition: 0.2s;
+}
+
+.timetable-form-group input:focus,
+.timetable-form-group select:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(86, 99, 233, 0.1);
+}
+
+.timetable-form-actions {
+    grid-column: 1 / -1;
+    display: flex;
+    gap: 10px;
+    margin-top: 8px;
+}
+
+.timetable-error {
+    grid-column: 1 / -1;
+    padding: 10px 14px;
+    border-radius: 8px;
+    background: var(--danger-light);
+    color: var(--danger);
+    font-size: 13px;
+    font-weight: 600;
+    border: 1px solid #ffd4d4;
+}
+
+.timetable-success {
+    grid-column: 1 / -1;
+    padding: 10px 14px;
+    border-radius: 8px;
+    background: var(--success-light);
+    color: #166534;
+    font-size: 13px;
+    font-weight: 600;
+    border: 1px solid #c9edd8;
+}
+
+.timetable-header {
+    margin-bottom: 24px;
+}
+
+.timetable-header h1 {
+    font-size: 28px;
+    font-weight: 750;
+    letter-spacing: -0.6px;
+}
+
+.timetable-header p {
+    margin-top: 5px;
+    color: var(--text-light);
+    font-size: 14px;
+}
+
+.class-actions {
+    display: flex;
+    gap: 6px;
+    margin-top: 4px;
+}
+
+.class-edit {
+    border: none;
+    background: transparent;
+    color: #5b52e8;
+    font-size: 10px;
+    cursor: pointer;
+    padding: 0;
+    font-weight: 600;
+}
+
+.class-edit:hover {
+    text-decoration: underline;
+}
+
+
+/* ==========================================
+   MOBILE FORM GRID
+========================================== */
+
+@media (max-width: 700px) {
+    .timetable-form {
+        grid-template-columns: 1fr;
+    }
+}
+
+
+/* ==========================================
+   EXPORT REPORT CARDS
+========================================== */
+
+.export-card {
+    padding: 24px;
+    background: #f8f9fc;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+}
+
+.export-card h3 {
+    margin: 0 0 8px 0;
+    font-size: 16px;
+    color: var(--text);
+}
+
+.export-card p {
+    margin: 0 0 16px 0;
+    font-size: 13px;
+    color: var(--text-light);
+}
+
+
+/* ==========================================
+   PAGE HEADER IMPROVEMENTS
+========================================== */
+
+.page-header {
+    margin-bottom: 32px;
+}
+
+.page-header > div:first-child {
+    flex: 1;
+}
+
+
+/* ==========================================
+   TIMETABLE FORM IMPROVEMENTS
+========================================== */
+
+.timetable-form {
+    row-gap: 18px;
+}
+
+.timetable-form select,
+.timetable-form input[type="text"] {
+    width: 100%;
+    padding: 11px 14px;
+    border: 1px solid var(--border-dark);
+    border-radius: 8px;
+    font-size: 14px;
+    background: white;
+    transition: 0.2s;
+}
+
+.timetable-form select:focus,
+.timetable-form input[type="text"]:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(86, 99, 233, 0.1);
+    outline: none;
+}
+
+
+/* ==========================================
+   PANEL HEAD SPACING
+========================================== */
+
+.panel-head {
+    margin-bottom: 20px;
+}
+
+.panel-head h2 {
+    margin-bottom: 4px;
+}
+
+
+/* ==========================================
+   STAT CARD IMPROVEMENTS
+========================================== */
+
+.stat-card {
+    transition: 0.2s ease;
+}
+
+.stat-card span {
+    font-size: 13px;
+    color: var(--text-light);
+    font-weight: 500;
+}
+
+.stat-card strong {
+    display: block;
+    margin-top: 6px;
+    font-size: 28px;
+    font-weight: 750;
+    color: var(--text);
+}
+
+
+/* =========================================================
+   HOME PAGE - Landing
+========================================================= */
+
+.home-page {
+    min-height: 100vh;
+    background: var(--background);
+}
+
+.home-nav {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 24px;
+}
+
+.home-nav-inner {
+    max-width: 1200px;
+    margin: 0 auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    height: 68px;
+}
+
+/* Hero */
+.home-hero {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 80px 24px 60px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 48px;
+    align-items: center;
+}
+
+.home-hero-badge {
+    display: inline-block;
+    background: var(--primary-light);
+    color: var(--primary);
+    padding: 6px 16px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 20px;
+}
+
+.home-hero h1 {
+    font-size: 44px;
+    line-height: 1.2;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+}
+
+.home-hero-sub {
+    font-size: 17px;
+    color: var(--text-light);
+    line-height: 1.7;
+    margin-top: 20px;
+    max-width: 500px;
+}
+
+.home-hero-visual {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    align-items: center;
+}
+
+.hero-card {
+    background: white;
+    border-radius: 14px;
+    padding: 18px 24px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    box-shadow: var(--shadow);
+    width: 280px;
+    transition: transform 0.2s;
+}
+
+.hero-card:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-hover);
+}
+
+.hero-card-1 { transform: translateX(-20px); }
+.hero-card-2 { transform: translateX(20px); }
+.hero-card-3 { transform: translateX(-10px); }
+
+/* Sections */
+.home-section {
+    padding: 80px 24px;
+}
+
+.home-section-alt {
+    background: white;
+}
+
+.home-section-inner {
+    max-width: 1200px;
+    margin: 0 auto;
+}
+
+.home-section-title {
+    text-align: center;
+    font-size: 36px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    margin-bottom: 8px;
+}
+
+.home-section-sub {
+    text-align: center;
+    color: var(--text-light);
+    font-size: 17px;
+    margin-bottom: 48px;
+}
+
+/* Features Grid */
+.home-features-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 24px;
+}
+
+.home-feature-card {
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 32px;
+    transition: all 0.2s;
+}
+
+.home-feature-card:hover {
+    border-color: var(--primary);
+    box-shadow: var(--shadow-hover);
+    transform: translateY(-2px);
+}
+
+.home-feature-icon {
+    font-size: 36px;
+    margin-bottom: 16px;
+}
+
+.home-feature-card h3 {
+    font-size: 18px;
+    margin-bottom: 10px;
+}
+
+.home-feature-card p {
+    color: var(--text-light);
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+/* About */
+.home-about-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 48px;
+    align-items: start;
+}
+
+.home-about-text p {
+    font-size: 16px;
+    line-height: 1.8;
+    color: var(--text-light);
+}
+
+.about-card {
+    background: var(--background);
+    border-radius: 14px;
+    padding: 24px;
+    margin-bottom: 16px;
+}
+
+.about-card h4 {
+    font-size: 16px;
+    margin-bottom: 12px;
+}
+
+.about-card ul {
+    list-style: none;
+    padding: 0;
+}
+
+.about-card ul li {
+    padding: 6px 0;
+    color: var(--text-light);
+    font-size: 14px;
+}
+
+.about-card ul li::before {
+    content: "✓ ";
+    color: var(--success);
+    font-weight: 700;
+}
+
+/* Contact */
+.home-contact-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 24px;
+    max-width: 900px;
+    margin: 0 auto;
+}
+
+.home-contact-card {
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 32px;
+    text-align: center;
+    transition: all 0.2s;
+}
+
+.home-contact-card:hover {
+    border-color: var(--primary);
+    box-shadow: var(--shadow-hover);
+}
+
+/* CTA */
+.home-cta {
+    background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+    color: white;
+    text-align: center;
+    padding: 80px 24px;
+}
+
+.home-cta h2 {
+    font-size: 36px;
+    font-weight: 800;
+}
+
+.home-cta p {
+    font-size: 17px;
+    opacity: 0.9;
+    margin-top: 12px;
+    max-width: 500px;
+    margin-left: auto;
+    margin-right: auto;
+}
+
+/* Footer */
+.home-footer {
+    background: var(--sidebar);
+    color: white;
+    padding: 40px 24px;
+}
+
+.home-footer-inner {
+    max-width: 1200px;
+    margin: 0 auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.home-footer-inner a {
+    color: rgba(255, 255, 255, 0.7);
+    transition: color 0.2s;
+}
+
+.home-footer-inner a:hover {
+    color: white;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+    .home-hero {
+        grid-template-columns: 1fr;
+        padding: 40px 24px;
+        text-align: center;
+    }
+    .home-hero h1 { font-size: 32px; }
+    .home-hero-sub { margin: 20px auto 0; }
+    .home-features-grid { grid-template-columns: 1fr; }
+    .home-about-grid { grid-template-columns: 1fr; }
+    .home-contact-grid { grid-template-columns: 1fr; }
+    .home-footer-inner { flex-direction: column; gap: 16px; text-align: center; }
+    .hero-card { width: 100%; }
+    .hero-card-1, .hero-card-2, .hero-card-3 { transform: none; }
+}
+
+
+/* =========================================================
+   MODERN UI IMPROVEMENTS
+========================================================= */
+
+/* Better stat cards */
+.stat-card {
+    transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.stat-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-hover);
+}
+
+/* Better panels */
+.panel {
+    transition: box-shadow 0.2s;
+}
+
+.panel:hover {
+    box-shadow: var(--shadow-hover);
+}
+
+/* Smooth button transitions */
+.primary, .secondary, .danger {
+    transition: all 0.2s ease;
+}
+
+/* Better table rows */
+.table-wrap table tbody tr {
+    transition: background 0.15s;
+}
+
+.table-wrap table tbody tr:hover {
+    background: #f8f9fc;
+}
+
+/* Info message */
+.info-message {
+    border-radius: 10px;
+    padding: 16px 20px;
+    font-weight: 500;
+}
+
+/* Badge improvements */
+.badge {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.badge.success {
+    background: var(--success-light);
+    color: var(--success);
+}
+
+.badge.danger {
+    background: var(--danger-light);
+    color: var(--danger);
+}
+
+/* Better page headers */
+.page-header h1 {
+    font-size: 28px;
+    font-weight: 800;
+    letter-spacing: -0.3px;
+}
+
+/* Sidebar nav buttons better spacing */
+.sidebar nav button {
+    width: 100%;
+    text-align: left;
+    padding: 10px 16px;
+    border-radius: 8px;
+    margin-bottom: 4px;
+    font-size: 14px;
+    font-weight: 500;
+}
+
+/* Export cards */
+.export-card {
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: white;
 }

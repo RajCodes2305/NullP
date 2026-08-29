@@ -296,7 +296,6 @@ function StudentDashboard() {
 
 
                 <nav>
-
                     <button
                         className={
                             window.location.pathname === "/student"
@@ -310,6 +309,18 @@ function StudentDashboard() {
                         Attendance
                     </button>
 
+                    <button
+                        className={
+                            window.location.pathname === "/student/stats"
+                                ? "nav-active"
+                                : ""
+                        }
+                        onClick={() =>
+                            navigate("/student/stats")
+                        }
+                    >
+                        Attendance Stats
+                    </button>
 
                     <button
                         className={
@@ -324,7 +335,6 @@ function StudentDashboard() {
                         Timetable
                     </button>
 
-
                     <button
                         className={
                             window.location.pathname === "/student/today"
@@ -338,6 +348,18 @@ function StudentDashboard() {
                         Today
                     </button>
 
+                    <button
+                        className={
+                            window.location.pathname === "/notices"
+                                ? "nav-active"
+                                : ""
+                        }
+                        onClick={() =>
+                            navigate("/notices")
+                        }
+                    >
+                        Notices
+                    </button>
                 </nav>
 
 

@@ -3,16 +3,20 @@ import { Navigate, Route, Routes } from "react-router-dom";
 
 
 // Pages
+import HomePage from "./pages/HomePage.jsx";
 import Login from "./pages/Login.jsx";
 import Signup from "./pages/Signup.jsx";
 
 import AdminDashboard from "./pages/admin/AdminDashboard.jsx";
 import AdminTimetable from "./pages/admin/AdminTimetable.jsx";
 import FacultyDashboard from "./pages/faculty/FacultyDashboard.jsx";
+import FacultyTimetable from "./pages/faculty/FacultyTimetable.jsx";
 
 import StudentDashboard from "./pages/student/StudentDashboard.jsx";
 import StudentTimetable from "./pages/StudentTimetable.jsx";
 import StudentToday from "./pages/StudentToday.jsx";
+import StudentAttendanceStats from "./pages/student/StudentAttendanceStats.jsx";
+import NoticeBoard from "./pages/NoticeBoard.jsx";
 
 
 // ==========================================
@@ -164,6 +168,20 @@ function App() {
             />
 
 
+            <Route
+                path="/faculty/timetable"
+                element={
+
+                    <ProtectedRoute role="faculty">
+
+                        <FacultyTimetable />
+
+                    </ProtectedRoute>
+
+                }
+            />
+
+
             {/* =========================
                 STUDENT DASHBOARD
             ========================== */}
@@ -219,17 +237,48 @@ function App() {
 
 
             {/* =========================
-                DEFAULT
+                STUDENT ATTENDANCE STATS
+            ========================== */}
+
+            <Route
+                path="/student/stats"
+                element={
+
+                    <ProtectedRoute role="student">
+
+                        <StudentAttendanceStats />
+
+                    </ProtectedRoute>
+
+                }
+            />
+
+
+            {/* =========================
+                NOTICE BOARD (all roles)
+            ========================== */}
+
+            <Route
+                path="/notices"
+                element={
+
+                    <ProtectedRoute>
+
+                        <NoticeBoard />
+
+                    </ProtectedRoute>
+
+                }
+            />
+
+
+            {/* =========================
+                HOME PAGE
             ========================== */}
 
             <Route
                 path="/"
-                element={
-                    <Navigate
-                        to="/login"
-                        replace
-                    />
-                }
+                element={<HomePage />}
             />
 
 
@@ -241,7 +290,7 @@ function App() {
                 path="*"
                 element={
                     <Navigate
-                        to="/login"
+                        to="/"
                         replace
                     />
                 }

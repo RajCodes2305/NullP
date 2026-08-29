@@ -1,1415 +1,650 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 
 function FacultyDashboard() {
     const navigate = useNavigate();
 
-    // ==========================================
-    // STATE
-    // ==========================================
-
     const [students, setStudents] = useState([]);
     const [subjects, setSubjects] = useState([]);
     const [facultyTimetable, setFacultyTimetable] = useState([]);
     const [attendanceStatus, setAttendanceStatus] = useState({});
-
     const [selectedSubject, setSelectedSubject] = useState("");
     const [selectedClass, setSelectedClass] = useState(null);
     const [attendance, setAttendance] = useState({});
-
-    const [date, setDate] = useState(
-        new Date().toISOString().split("T")[0]
-    );
-
-    const filteredStudents = selectedClass
-    ? students.filter(
-        (student) =>
-            student.division === selectedClass.division
-      )
-    : students;
-    
+    const [date, setDate] = useState(new Date().toISOString().split("T")[0]);
+    const [belowThreshold, setBelowThreshold] = useState([]);
 
     const [loading, setLoading] = useState(true);
     const [loadingAttendance, setLoadingAttendance] = useState(false);
     const [saving, setSaving] = useState(false);
-
     const [message, setMessage] = useState("");
     const [error, setError] = useState("");
 
-    // ==========================================
-    // TODAY'S DAY
-    // ==========================================
-
-    const todayDay = new Date().toLocaleDateString("en-US", {
-        weekday: "long"
+    const [activeTab, setActiveTab] = useState(() => {
+        const params = new URLSearchParams(window.location.search);
+        return params.get("tab") || "overview";
     });
 
-    const todaysClasses = facultyTimetable.filter(
-        (item) => item.day_of_week === todayDay
-    );
-    
-
-    // ==========================================
-    // LOGGED-IN USER
-    // ==========================================
-
     const storedUser = localStorage.getItem("nullsync_user");
+    const user = storedUser ? JSON.parse(storedUser) : null;
 
-    const user = storedUser
-        ? JSON.parse(storedUser)
-        : null;
+    const todayDay = new Date().toLocaleDateString("en-US", { weekday: "long" });
+    const todaysClasses = facultyTimetable.filter(item => item.day_of_week === todayDay);
+
+    // Students filtered by selected class division
+    const filteredStudents = selectedClass
+        ? students.filter(s => s.division === selectedClass.division)
+        : [];
+
+    // Use a stable reference for the student IDs to avoid useEffect re-runs
+    const filteredStudentIds = filteredStudents.map(s => s.id).join(",");
+    const prevStudentIdsRef = useRef("");
+
+    const setTab = (tab) => {
+        setActiveTab(tab);
+        setSelectedClass(null);
+        setAttendance({});
+        setMessage("");
+        setError("");
+        const url = new URL(window.location);
+        url.searchParams.set("tab", tab);
+        window.history.replaceState({}, "", url);
+    };
 
     // ==========================================
-    // LOAD DASHBOARD DATA
+    // LOAD DATA
     // ==========================================
-
     useEffect(() => {
         const loadData = async () => {
             try {
                 setLoading(true);
                 setError("");
+                if (!user || user.role !== "faculty") throw new Error("Faculty login not found.");
 
-                if (!user || user.role !== "faculty") {
-                    throw new Error(
-                        "Faculty login information not found."
-                    );
-                }
-		
-
-                // ------------------------------
-                // FACULTY PROFILE
-                // ------------------------------
-
-                const profileResponse = await fetch(
-                    "http://localhost:5000/api/auth/profile/" +
-                    user.id
-                );
-
-                const profileData =
-                    await profileResponse.json();
-
-                if (!profileData.success) {
-                    throw new Error(
-                        "Faculty profile could not be loaded."
-                    );
-                }
-
+                const profileRes = await fetch("http://localhost:5000/api/auth/profile/" + user.id);
+                const profileData = await profileRes.json();
+                if (!profileData.success) throw new Error("Profile could not be loaded.");
                 const facultyId = profileData.profile.id;
 
-                // ------------------------------
-                // STUDENTS
-                // ------------------------------
+                const [studentsRes, subjectsRes, timetableRes, belowRes] = await Promise.all([
+                    fetch("http://localhost:5000/api/attendance/students"),
+                    fetch("http://localhost:5000/api/attendance/subjects?facultyId=" + facultyId),
+                    fetch("http://localhost:5000/api/timetable/faculty/" + facultyId),
+                    fetch("http://localhost:5000/api/attendance/below-threshold/" + facultyId)
+                ]);
 
-                const studentsResponse = await fetch(
-                    "http://localhost:5000/api/attendance/students"
-                );
+                const studentsData = await studentsRes.json();
+                if (studentsData.success) setStudents(studentsData.students || []);
 
-                const studentsData =
-                    await studentsResponse.json();
-
-                if (!studentsData.success) {
-                    throw new Error(
-                        studentsData.message ||
-                        "Could not load students."
-                    );
+                const subjectsData = await subjectsRes.json();
+                if (subjectsData.success) {
+                    setSubjects(subjectsData.subjects || []);
+                    if (subjectsData.subjects.length > 0) setSelectedSubject(String(subjectsData.subjects[0].id));
                 }
 
-                setStudents(studentsData.students);
+                const timetableData = await timetableRes.json();
+                if (timetableData.success) setFacultyTimetable(timetableData.timetable || []);
 
-                // ------------------------------
-                // SUBJECTS
-                // ------------------------------
-
-const subjectsResponse = await fetch(
-    "http://localhost:5000/api/attendance/subjects?facultyId=" +
-    facultyId
-);
-                const subjectsData =
-                    await subjectsResponse.json();
-
-                if (!subjectsData.success) {
-                    throw new Error(
-                        subjectsData.message ||
-                        "Could not load subjects."
-                    );
-                }
-
-                setSubjects(subjectsData.subjects);
-
-                if (subjectsData.subjects.length > 0) {
-                    setSelectedSubject(
-                        String(subjectsData.subjects[0].id)
-                    );
-                }
-
-                // ------------------------------
-                // FACULTY TIMETABLE
-                // ------------------------------
-
-                const timetableResponse = await fetch(
-                    "http://localhost:5000/api/timetable/faculty/" +
-                    facultyId
-                );
-
-                const timetableData =
-                    await timetableResponse.json();
-
-if (timetableData.success) {
-    setFacultyTimetable(
-        timetableData.timetable
-    );
-
-    console.log(
-        "Faculty timetable:",
-        timetableData.timetable
-    );
-}
-		    console.log(
-        		"Faculty timetable:",
-        		timetableData.timetable
-   		    );
-                }
-             catch (err) {
-                console.error(
-                    "Load dashboard error:",
-                    err
-                );
-
-                setError(
-                    err.message ||
-                    "Unable to load faculty dashboard."
-                );
+                const belowData = await belowRes.json();
+                if (belowData.success) setBelowThreshold(belowData.students || []);
+            } catch (err) {
+                setError(err.message || "Unable to load dashboard.");
             } finally {
                 setLoading(false);
             }
         };
-
         loadData();
     }, []);
+
     // ==========================================
-// CHECK TODAY'S ATTENDANCE STATUS
-// ==========================================
-
-useEffect(() => {
-
-    const checkAttendanceStatus = async () => {
-
-        if (facultyTimetable.length === 0) {
-            return;
-        }
-
-        const today = new Date()
-            .toISOString()
-            .split("T")[0];
-
-        const status = {};
-
-        for (const item of facultyTimetable) {
-
-            try {
-
-                const response = await fetch(
-                    "http://localhost:5000/api/attendance/status/" +
-                    item.subject_id +
-                    "/" +
-                    today
-                );
-
-                const data =
-                    await response.json();
-
-                if (data.success) {
-
-                    status[item.id] = {
-                        taken: data.taken,
-                        total: data.total,
-                        present: data.present,
-                        absent: data.absent
-                    };
-
-                }
-
-            } catch (err) {
-
-                console.error(
-                    "Error checking attendance status:",
-                    err
-                );
-
+    // CHECK ATTENDANCE STATUS FOR TODAY
+    // ==========================================
+    useEffect(() => {
+        const check = async () => {
+            if (facultyTimetable.length === 0) return;
+            const today = new Date().toISOString().split("T")[0];
+            const status = {};
+            for (const item of facultyTimetable) {
+                try {
+                    const res = await fetch("http://localhost:5000/api/attendance/status/" + item.subject_id + "/" + today);
+                    const data = await res.json();
+                    if (data.success) status[item.id] = { taken: data.taken, total: data.total, present: data.present, absent: data.absent };
+                } catch (e) {}
             }
-
-        }
-
-        setAttendanceStatus(status);
-
-    };
-
-    checkAttendanceStatus();
-
-}, [facultyTimetable]);
+            setAttendanceStatus(status);
+        };
+        check();
+    }, [facultyTimetable]);
 
     // ==========================================
     // LOAD EXISTING ATTENDANCE
-    // This allows faculty to edit previous days.
+    // Uses stable studentIds string to avoid re-run issues
     // ==========================================
-
     useEffect(() => {
-        const loadExistingAttendance = async () => {
-            if (
-                !selectedSubject ||
-                !date ||
-                filteredStudents.length === 0
-            ) {
-                return;
-            }
+        const loadExisting = async () => {
+            if (!selectedSubject || !date || filteredStudents.length === 0) return;
+
+            // Avoid re-loading if same students+date+subject
+            const key = filteredStudentIds + "|" + date + "|" + selectedSubject;
+            if (prevStudentIdsRef.current === key) return;
+            prevStudentIdsRef.current = key;
 
             try {
                 setLoadingAttendance(true);
                 setMessage("");
-                setError("");
-
-                const existingAttendance = {};
+                const existing = {};
 
                 for (const student of filteredStudents) {
                     try {
-                        const response = await fetch(
-                            "http://localhost:5000/api/attendance/student/" +
-                            student.id
+                        const res = await fetch("http://localhost:5000/api/attendance/student/" + student.id);
+                        const data = await res.json();
+                        if (!data.success) continue;
+                        const record = data.records.find(r =>
+                            r.attendance_date === date && String(r.subject_id) === String(selectedSubject)
                         );
-
-                        const data =
-                            await response.json();
-
-                        if (!data.success) {
-                            continue;
-                        }
-
-                        const record =
-                            data.records.find(
-                                (item) => {
-                                    const recordDate =
-                                        new Date(
-                                            item.attendance_date
-                                        )
-                                            .toISOString()
-                                            .split("T")[0];
-
-                                    return (
-                                        Number(
-                                            item.subject_id
-                                        ) ===
-                                            Number(
-                                                selectedSubject
-                                            ) &&
-                                        recordDate === date
-                                    );
-                                }
-                            );
-
-                        if (record) {
-                            existingAttendance[
-                                student.id
-                            ] = record.status;
-                        }
-                    } catch (studentError) {
-                        console.error(
-                            "Error loading student attendance:",
-                            studentError
-                        );
-                    }
+                        if (record) existing[student.id] = record.status;
+                    } catch (e) {}
                 }
 
-                setAttendance(existingAttendance);
-            } catch (err) {
-                console.error(
-                    "Load existing attendance error:",
-                    err
-                );
-            } finally {
-                setLoadingAttendance(false);
-            }
+                setAttendance(existing);
+
+                // Show info if attendance was already taken
+                const totalWithRecords = Object.keys(existing).length;
+                if (totalWithRecords > 0) {
+                    const presentCount = Object.values(existing).filter(s => s === "Present").length;
+                    setMessage("📋 Existing attendance loaded — " + presentCount + "/" + totalWithRecords + " present. You can edit and re-save.");
+                }
+            } catch (e) {} finally { setLoadingAttendance(false); }
         };
-
-        loadExistingAttendance();
-    }, [selectedSubject, date, students]);
+        loadExisting();
+    }, [selectedSubject, date, filteredStudentIds]);
 
     // ==========================================
-    // SELECT CLASS FOR ATTENDANCE
+    // ACTIONS
     // ==========================================
-
-    const selectClassForAttendance = (item) => {
+    const selectClass = (item) => {
+        setSelectedClass(item);
         setSelectedSubject(String(item.subject_id));
         setDate(new Date().toISOString().split("T")[0]);
-
+        setAttendance({});
         setMessage("");
         setError("");
+        prevStudentIdsRef.current = ""; // Reset to force reload
+    };
 
-        window.scrollTo({
-            top: document.body.scrollHeight,
-            behavior: "smooth"
+    const clearSelection = () => {
+        setSelectedClass(null);
+        setAttendance({});
+        setMessage("");
+        setError("");
+        prevStudentIdsRef.current = "";
+    };
+
+    const changeDate = (newDate) => {
+        setDate(newDate);
+        setAttendance({});
+        setMessage("");
+        setError("");
+        prevStudentIdsRef.current = ""; // Force reload for new date
+    };
+
+    const toggleAttendance = (studentId, status) => {
+        setAttendance(prev => {
+            const next = { ...prev };
+            // If already same status, toggle off (set to opposite default)
+            if (next[studentId] === status) {
+                next[studentId] = status === "Present" ? "Absent" : "Present";
+            } else {
+                next[studentId] = status;
+            }
+            return next;
         });
     };
 
-    // ==========================================
-    // SET INDIVIDUAL ATTENDANCE
-    // ==========================================
-
-    const setStudentAttendance = (
-        studentId,
-        status
-    ) => {
-        setAttendance((previous) => ({
-            ...previous,
-            [studentId]: status
-        }));
-
-        setMessage("");
-        setError("");
+    const markAll = (status) => {
+        const updated = {};
+        filteredStudents.forEach(s => { updated[s.id] = status; });
+        setAttendance(updated);
     };
-
-    // ==========================================
-    // MARK ALL PRESENT
-    // ==========================================
-
-    const markAllPresent = () => {
-        const updatedAttendance = {};
-
-        students.forEach((student) => {
-            updatedAttendance[student.id] = "Present";
-        });
-
-        setAttendance(updatedAttendance);
-        setMessage("");
-        setError("");
-    };
-
-    // ==========================================
-    // MARK ALL ABSENT
-    // ==========================================
-
-    const markAllAbsent = () => {
-        const updatedAttendance = {};
-
-        students.forEach((student) => {
-            updatedAttendance[student.id] = "Absent";
-        });
-
-        setAttendance(updatedAttendance);
-        setMessage("");
-        setError("");
-    };
-
-    // ==========================================
-    // SAVE / UPDATE ATTENDANCE
-    // ==========================================
 
     const saveAttendance = async () => {
-        setMessage("");
-        setError("");
-	
-	if (!selectedClass) {
-    setError("Please select a class first.");
-    return;
-}
-	
+        if (!selectedSubject || !date) { setError("Select a subject and date."); return; }
+        if (filteredStudents.length === 0) { setError("No students in this division."); return; }
 
-        if (!selectedSubject) {
-            setError("Please select a subject.");
-            return;
-        }
-
-	if (
-    selectedClass &&
-    Number(selectedSubject) !== Number(selectedClass.subject_id)
-) {
-    setError(
-        "Selected subject does not match the selected class."
-    );
-    return;
-}
-
-        if (!date) {
-            setError("Please select a date.");
-            return;
-        }
-
-        if (!user || user.role !== "faculty") {
-            setError(
-                "Faculty login information not found."
-            );
-            return;
-        }
-
-        if (students.length === 0) {
-            setError("No students found.");
-            return;
-        }
-
-        // Check whether every student is marked
-	const wrongDivisionStudent = filteredStudents.find(
-    (student) =>
-        selectedClass &&
-        student.division !== selectedClass.division
-);
-
-if (wrongDivisionStudent) {
-    setError(
-        "A student from the wrong division was found."
-    );
-    return;
-}
-
-        const missingStudent = filteredStudents.find(
-            (student) =>
-                !attendance[student.id]
-        );
-
-        if (missingStudent) {
-            setError(
-                "Please mark attendance for " +
-                missingStudent.name +
-                "."
-            );
+        // Check if all students have a status
+        const unmarked = filteredStudents.filter(s => !attendance[s.id]);
+        if (unmarked.length > 0) {
+            setError("Please mark attendance for all students. " + unmarked.length + " students unmarked.");
             return;
         }
 
         try {
             setSaving(true);
+            setError("");
+            setMessage("");
 
-            // ------------------------------
-            // GET FACULTY PROFILE
-            // ------------------------------
-
-            const profileResponse = await fetch(
-                "http://localhost:5000/api/auth/profile/" +
-                user.id
-            );
-
-            const profileData =
-                await profileResponse.json();
-
-            if (!profileData.success) {
-                throw new Error(
-                    "Faculty profile could not be loaded."
-                );
-            }
-
-            const facultyId =
-                profileData.profile.id;
-
-            // ------------------------------
-            // SAVE EACH STUDENT
-            // ------------------------------
+            const facultyId = subjects.find(s => String(s.id) === String(selectedSubject))?.faculty_id;
+            let saved = 0;
+            let failed = 0;
+            let updated = 0;
+            let created = 0;
 
             for (const student of filteredStudents) {
-                const response = await fetch(
-                    "http://localhost:5000/api/attendance/mark",
-                    {
+                const status = attendance[student.id];
+                if (!status) continue;
+
+                try {
+                    const res = await fetch("http://localhost:5000/api/attendance/mark", {
                         method: "POST",
-
-                        headers: {
-                            "Content-Type":
-                                "application/json"
-                        },
-
+                        headers: { "Content-Type": "application/json" },
                         body: JSON.stringify({
-                            student_id:
-                                student.id,
-
-                            subject_id:
-                                Number(
-                                    selectedSubject
-                                ),
-
-                            attendance_date:
-                                date,
-
-                            status:
-                                attendance[
-                                    student.id
-                                ],
-
-                            marked_by:
-                                facultyId
+                            student_id: student.id,
+                            subject_id: Number(selectedSubject),
+                            attendance_date: date,
+                            status: status,
+                            marked_by: facultyId
                         })
+                    });
+                    const data = await res.json();
+                    if (data.success) {
+                        saved++;
+                        if (data.message && data.message.includes("updated")) updated++;
+                        else created++;
+                    } else {
+                        failed++;
+                        console.error("Save failed for student", student.id, data.message);
                     }
-                );
-
-                const data =
-                    await response.json();
-
-                if (!response.ok || !data.success) {
-                    throw new Error(
-                        data.message ||
-                        "Failed to save attendance."
-                    );
+                } catch (e) {
+                    failed++;
+                    console.error("Network error for student", student.id);
                 }
             }
 
+            const presentCount = Object.values(attendance).filter(s => s === "Present").length;
+            const absentCount = Object.values(attendance).filter(s => s === "Absent").length;
+
             setMessage(
-                "Attendance saved successfully for " +
-                date +
-                "."
-            );
-        } catch (err) {
-            console.error(
-                "Save attendance error:",
-                err
+                "✅ Attendance saved! " + saved + "/" + filteredStudents.length +
+                " records saved (" + presentCount + " present, " + absentCount + " absent)." +
+                (failed > 0 ? " " + failed + " failed." : "")
             );
 
-            setError(
-                err.message ||
-                "Failed to save attendance."
-            );
+            // Refresh attendance status for today
+            const today = new Date().toISOString().split("T")[0];
+            if (date === today && selectedClass) {
+                try {
+                    const res = await fetch("http://localhost:5000/api/attendance/status/" + selectedSubject + "/" + today);
+                    const data = await res.json();
+                    if (data.success) {
+                        setAttendanceStatus(prev => ({
+                            ...prev,
+                            [selectedClass.id]: { taken: data.taken, total: data.total, present: data.present, absent: data.absent }
+                        }));
+                    }
+                } catch (e) {}
+            }
+        } catch (e) {
+            setError(e.message || "Failed to save attendance.");
         } finally {
             setSaving(false);
         }
     };
 
-    // ==========================================
-    // LOGOUT
-    // ==========================================
-
-    const logout = () => {
-        localStorage.removeItem(
-            "nullsync_user"
-        );
-
-        navigate("/");
-    };
+    const logout = () => { localStorage.removeItem("nullsync_user"); navigate("/"); };
 
     // ==========================================
-    // LOADING SCREEN
+    // SIDEBAR
     // ==========================================
+    const Sidebar = () => (
+        <aside className="sidebar">
+            <div className="brand">Null<span>Sync</span></div>
+            <div className="role-pill">FACULTY</div>
+            <nav>
+                <button className={activeTab === "overview" ? "nav-active" : ""} onClick={() => setTab("overview")}>Dashboard</button>
+                <button className={activeTab === "attendance" ? "nav-active" : ""} onClick={() => setTab("attendance")}>Mark Attendance</button>
+                <button className={activeTab === "classes" ? "nav-active" : ""} onClick={() => setTab("classes")}>My Classes & Alerts</button>
+                <button className={window.location.pathname === "/faculty/timetable" ? "nav-active" : ""} onClick={() => navigate("/faculty/timetable")}>Timetable</button>
+                <button className={window.location.pathname === "/notices" ? "nav-active" : ""} onClick={() => navigate("/notices")}>Notices</button>
+            </nav>
+            <button className="logout" onClick={logout}>Logout</button>
+        </aside>
+    );
 
     if (loading) {
         return (
             <div className="app-shell">
-                <aside className="sidebar">
-                    <div className="brand">
-                        Null<span>Sync</span>
-                    </div>
-
-                    <div className="role-pill">
-                        FACULTY
-                    </div>
-                </aside>
-
-                <main className="main">
-                    <h2>
-                        Loading Faculty Dashboard...
-                    </h2>
-                </main>
+                <Sidebar />
+                <main className="main"><h2>Loading Faculty Dashboard...</h2></main>
             </div>
         );
     }
 
-    // ==========================================
-    // MAIN UI
-    // ==========================================
-
     return (
         <div className="app-shell">
-
-            {/* SIDEBAR */}
-
-            <aside className="sidebar">
-
-                <div className="brand">
-                    Null<span>Sync</span>
-                </div>
-
-                <div className="role-pill">
-                    FACULTY
-                </div>
-
-                <nav>
-                    <button className="nav-active">
-                        Attendance
-                    </button>
-                </nav>
-
-                <button
-                    className="logout"
-                    onClick={logout}
-                >
-                    Logout
-                </button>
-
-            </aside>
-
-            {/* MAIN */}
-
+            <Sidebar />
             <main className="main">
-
-                {/* HEADER */}
-
                 <header className="page-header">
-
                     <div>
-                        <h1>
-                            Faculty Dashboard
-                        </h1>
-
-                        <p>
-                            Mark and manage student attendance.
-                        </p>
+                        <h1>Faculty Dashboard</h1>
+                        <p>Manage attendance and view your classes.</p>
                     </div>
-
                     <div className="user-mini">
-
-                        {user
-                            ? user.name
-                            : "Faculty"}
-
-                        <small>
-                            Faculty
-                        </small>
-
+                        {user ? user.name : "Faculty"}
+                        <small>Faculty</small>
                     </div>
-
                 </header>
 
-		{/* ==================================
-    TODAY'S CLASSES
-================================== */}
-
-<section className="panel">
-
-    <div className="panel-head">
-
-        <div>
-            <h2>
-                Today's Classes
-            </h2>
-
-            <p className="muted">
-                Classes scheduled for today.
-            </p>
-        </div>
-
-    </div>
-
-    {todaysClasses.length === 0 ? (
-
-        <p className="muted">
-            No classes scheduled for today.
-        </p>
-
-    ) : (
-
-        <div className="table-wrap">
-
-            <table>
-
-                <thead>
-
-                    <tr>
-                        <th>Time</th>
-                        <th>Subject</th>
-                        <th>Division</th>
-                        <th>Room</th>
-			<th>Action</th>
-                    </tr>
-
-                </thead>
-
-                <tbody>
-
-                    {todaysClasses.map(
-                        (item) => (
-
-<tr
-    key={item.id}
-    onClick={() => {
-    setSelectedClass(item);
-
-    setSelectedSubject(String(item.subject_id));
-
-    setDate(
-        new Date().toISOString().split("T")[0]
-    );
-
-    setMessage("");
-    setError("");
-}}
-    style={{
-    cursor: "pointer",
-    background:
-        selectedClass?.id === item.id
-            ? "#eef2ff"
-            : "transparent"
-}}
->
-                                <td>
-                                    {item.start_time?.substring(0, 5)}
-                                    {" - "}
-                                    {item.end_time?.substring(0, 5)}
-                                </td>
-
-                                <td>
-
-                                    <strong>
-                                        {item.subject_code}
-                                    </strong>
-
-                                    <br />
-
-                                    <span className="muted">
-                                        {item.subject_name}
-                                    </span>
-
-                                </td>
-
-                                <td>
-                                    {item.division}
-                                </td>
-
-                                <td>
-                                    {item.room || "TBD"}
-                                </td>
-				<td>
-
-    <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-
-        {attendanceStatus[item.id]?.taken ? (
-
-    <div>
-
-        <span className="muted">
-            ✓ Attendance Taken
-        </span>
-
-        <br />
-
-        <small className="muted">
-            {attendanceStatus[item.id].present}
-            {" / "}
-            {attendanceStatus[item.id].total}
-            {" Present"}
-        </small>
-
-    </div>
-
-) : (
-
-    <span className="muted">
-        ○ Attendance Not Taken
-    </span>
-
-)}
-
-        <button
-            type="button"
-            className="primary"
-            onClick={() => {
-                setSelectedClass(item);
-                setSelectedSubject(
-                    String(item.subject_id)
-                );
-                setMessage("");
-                setError("");
-            }}
-        >
-            {selectedClass?.id === item.id
-                ? "Selected"
-                : "Select Class"}
-        </button>
-
-    </div>
-
-</td>
-
-                            </tr>
-
-                        )
-                    )}
-
-                </tbody>
-
-            </table>
-
-        </div>
-
-    )}
-
-</section>
-
-                {/* ==================================
-                    MY CLASSES
-                ================================== */}
-
-                <section className="panel">
-
-                    <div className="panel-head">
-
-                        <div>
-                            <h2>
-                                My Classes
-                            </h2>
-
-                            <p className="muted">
-                                Classes assigned to you
-                                through the timetable.
-                            </p>
-                        </div>
-
-                    </div>
-
-                    {facultyTimetable.length === 0 ? (
-                        <p className="muted">
-                            No timetable classes assigned.
-                        </p>
-                    ) : (
-                        <div className="table-wrap">
-
-                            <table>
-
-                                <thead>
-                                    <tr>
-                                        <th>Day</th>
-                                        <th>Time</th>
-                                        <th>Subject</th>
-                                        <th>Division</th>
-                                        <th>Room</th>
-                                    </tr>
-                                </thead>
-
-                                <tbody>
-
-                                    {facultyTimetable.map(
-                                        (item) => (
-                                            <tr
-                                                key={
-                                                    item.id
-                                                }
-                                            >
-
-                                                <td>
-                                                    {
-                                                        item.day_of_week
-                                                    }
-                                                </td>
-
-                                                <td>
-                                                    {
-                                                        item.start_time
-                                                            ?.substring(
-                                                                0,
-                                                                5
-                                                            )
-                                                    }
-
-                                                    {" - "}
-
-                                                    {
-                                                        item.end_time
-                                                            ?.substring(
-                                                                0,
-                                                                5
-                                                            )
-                                                    }
-                                                </td>
-
-                                                <td>
-                                                    <strong>
-                                                        {
-                                                            item.subject_code
-                                                        }
-                                                    </strong>
-
-                                                    <br />
-
-                                                    <span className="muted">
-                                                        {
-                                                            item.subject_name
-                                                        }
+                {/* ========== OVERVIEW ========== */}
+                {activeTab === "overview" && (
+                    <>
+                        <section className="stats">
+                            <div className="stat-card"><span>Total Subjects</span><strong>{subjects.length}</strong></div>
+                            <div className="stat-card"><span>Today's Classes</span><strong>{todaysClasses.length}</strong></div>
+                            <div className="stat-card"><span>Students Below 75%</span><strong style={{ color: belowThreshold.length > 0 ? "#dc2626" : "#16a34a" }}>{belowThreshold.length}</strong></div>
+                            <div className="stat-card"><span>Total Classes/Week</span><strong>{facultyTimetable.length}</strong></div>
+                        </section>
+
+                        <section className="panel">
+                            <div className="panel-head"><div><h2>Today's Classes</h2><p className="muted">Classes scheduled for {todayDay}.</p></div></div>
+                            {todaysClasses.length === 0 ? (
+                                <p className="muted" style={{ padding: "20px" }}>No classes scheduled for today.</p>
+                            ) : (
+                                <div className="table-wrap">
+                                    <table>
+                                        <thead><tr><th>Time</th><th>Subject</th><th>Division</th><th>Room</th><th>Status</th></tr></thead>
+                                        <tbody>
+                                            {todaysClasses.map(item => (
+                                                <tr key={item.id}>
+                                                    <td>{item.start_time?.substring(0,5)} - {item.end_time?.substring(0,5)}</td>
+                                                    <td><strong>{item.subject_code}</strong><br/><span className="muted">{item.subject_name}</span></td>
+                                                    <td>{item.division}</td>
+                                                    <td>{item.room || "TBD"}</td>
+                                                    <td>
+                                                        {attendanceStatus[item.id]?.taken ? (
+                                                            <span style={{ color: "#16a34a", fontWeight: "600" }}>✓ Taken ({attendanceStatus[item.id].present}/{attendanceStatus[item.id].total})</span>
+                                                        ) : (
+                                                            <span className="muted">○ Not Taken</span>
+                                                        )}
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            )}
+                        </section>
+                    </>
+                )}
+
+                {/* ========== MARK ATTENDANCE ========== */}
+                {activeTab === "attendance" && (
+                    <>
+                        {/* TODAY'S CLASSES TO SELECT */}
+                        <section className="panel">
+                            <div className="panel-head"><div><h2>Select a Class</h2><p className="muted">Click "Select" on any class to mark or edit its attendance.</p></div></div>
+
+                            {/* Date picker for any date */}
+                            <div style={{ padding: "0 24px 16px", display: "flex", alignItems: "center", gap: "12px" }}>
+                                <label style={{ fontWeight: "600", fontSize: "14px" }}>Date:</label>
+                                <input type="date" value={date} max={new Date().toISOString().split("T")[0]}
+                                    onChange={e => changeDate(e.target.value)}
+                                    style={{ padding: "8px 12px", borderRadius: "8px", border: "1px solid #ddd", fontSize: "14px" }} />
+                                <span className="muted" style={{ fontSize: "13px" }}>
+                                    {new Date(date + "T00:00:00").toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
+                                </span>
+                            </div>
+
+                            {todaysClasses.length === 0 && date === new Date().toISOString().split("T")[0] ? (
+                                <p className="muted" style={{ padding: "20px" }}>No classes scheduled for today.</p>
+                            ) : (
+                                <div className="table-wrap">
+                                    <table>
+                                        <thead><tr><th>Time</th><th>Subject</th><th>Division</th><th>Room</th><th>Status</th><th>Action</th></tr></thead>
+                                        <tbody>
+                                            {facultyTimetable.filter(item => item.day_of_week === new Date(date + "T00:00:00").toLocaleDateString("en-US", { weekday: "long" })).map(item => (
+                                                <tr key={item.id} style={{ background: selectedClass?.id === item.id ? "#eef2ff" : "transparent" }}>
+                                                    <td>{item.start_time?.substring(0,5)} - {item.end_time?.substring(0,5)}</td>
+                                                    <td><strong>{item.subject_code}</strong><br/><span className="muted">{item.subject_name}</span></td>
+                                                    <td>{item.division}</td>
+                                                    <td>{item.room || "TBD"}</td>
+                                                    <td>
+                                                        {attendanceStatus[item.id]?.taken && date === new Date().toISOString().split("T")[0] ? (
+                                                            <span style={{ color: "#16a34a", fontWeight: "600" }}>✓ Taken</span>
+                                                        ) : (
+                                                            <span className="muted">○ Not Taken</span>
+                                                        )}
+                                                    </td>
+                                                    <td>
+                                                        <button className={selectedClass?.id === item.id ? "primary" : "secondary"}
+                                                            style={{ padding: "6px 14px", fontSize: "13px" }}
+                                                            onClick={(e) => { e.preventDefault(); e.stopPropagation(); selectClass(item); }}>
+                                                            {selectedClass?.id === item.id ? "Selected ✓" : "Select"}
+                                                        </button>
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                            {facultyTimetable.filter(item => item.day_of_week === new Date(date + "T00:00:00").toLocaleDateString("en-US", { weekday: "long" })).length === 0 && (
+                                                <tr><td colSpan="6" style={{ textAlign: "center", padding: "20px" }} className="muted">No classes scheduled for this day.</td></tr>
+                                            )}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            )}
+                        </section>
+
+                        {/* ATTENDANCE MARKING FORM */}
+                        {selectedClass && (
+                            <>
+                                <div style={{ marginBottom: "15px", padding: "15px", borderRadius: "8px", background: "#eef2ff", borderLeft: "4px solid var(--primary)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                                    <div>
+                                        <strong>Selected:</strong> {selectedClass.subject_code} — {selectedClass.subject_name} | Division {selectedClass.division} | {selectedClass.start_time?.substring(0,5)} - {selectedClass.end_time?.substring(0,5)}
+                                        <br />
+                                        <span className="muted" style={{ fontSize: "13px" }}>
+                                            📅 {new Date(date + "T00:00:00").toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
+                                        </span>
+                                    </div>
+                                    <button className="secondary" style={{ padding: "6px 14px", fontSize: "13px", flexShrink: 0 }} onClick={clearSelection}>✕ Clear</button>
+                                </div>
+
+                                {loadingAttendance && (
+                                    <div style={{ padding: "16px", textAlign: "center", color: "#667085" }}>
+                                        ⏳ Loading existing attendance records...
+                                    </div>
+                                )}
+
+                                {message && (
+                                    <div style={{ marginBottom: "15px", padding: "12px 16px", borderRadius: "8px",
+                                        background: message.startsWith("✅") ? "#dcfce7" : "#e0f2fe",
+                                        color: message.startsWith("✅") ? "#166534" : "#0369a1",
+                                        fontWeight: "500" }}>
+                                        {message}
+                                    </div>
+                                )}
+                                {error && (
+                                    <div style={{ marginBottom: "15px", padding: "12px 16px", borderRadius: "8px", background: "#fee2e2", color: "#991b1b", fontWeight: "500" }}>
+                                        {error}
+                                    </div>
+                                )}
+
+                                <section className="panel">
+                                    <div className="panel-head">
+                                        <div>
+                                            <h2>Mark Attendance</h2>
+                                            <p className="muted">
+                                                Click Present or Absent for each student, then Save.
+                                                {Object.keys(attendance).length > 0 && (
+                                                    <span style={{ marginLeft: "8px", color: "#16a34a", fontWeight: "600" }}>
+                                                        ({Object.values(attendance).filter(s => s === "Present").length}P / {Object.values(attendance).filter(s => s === "Absent").length}A / {filteredStudents.length - Object.keys(attendance).length} unmarked)
                                                     </span>
-                                                </td>
+                                                )}
+                                            </p>
+                                        </div>
+                                    </div>
 
-                                                <td>
-                                                    {
-                                                        item.division
-                                                    }
-                                                </td>
+                                    {filteredStudents.length > 0 && (
+                                        <>
+                                            <div style={{ display: "flex", gap: "10px", marginBottom: "15px", padding: "0 24px" }}>
+                                                <button className="primary" style={{ padding: "8px 16px" }} onClick={() => markAll("Present")}>✓ Mark All Present</button>
+                                                <button className="secondary" style={{ padding: "8px 16px" }} onClick={() => markAll("Absent")}>✕ Mark All Absent</button>
+                                                <span className="muted" style={{ alignSelf: "center", fontSize: "13px" }}>
+                                                    {filteredStudents.length} students in Division {selectedClass.division}
+                                                </span>
+                                            </div>
 
-                                                <td>
-                                                    {
-                                                        item.room ||
-                                                        "TBD"
-                                                    }
-                                                </td>
+                                            <div className="table-wrap">
+                                                <table>
+                                                    <thead><tr><th>#</th><th>Roll No</th><th>Name</th><th>Status</th></tr></thead>
+                                                    <tbody>
+                                                        {filteredStudents.map((student, idx) => (
+                                                            <tr key={student.id} style={{
+                                                                background: attendance[student.id] === "Present" ? "#f0fdf4" :
+                                                                           attendance[student.id] === "Absent" ? "#fef2f2" : "transparent"
+                                                            }}>
+                                                                <td className="muted">{idx + 1}</td>
+                                                                <td>{student.roll_no}</td>
+                                                                <td><strong>{student.name}</strong></td>
+                                                                <td>
+                                                                    <div style={{ display: "flex", gap: "8px" }}>
+                                                                        <button
+                                                                            className={attendance[student.id] === "Present" ? "primary" : "secondary"}
+                                                                            style={{
+                                                                                padding: "6px 16px",
+                                                                                fontSize: "13px",
+                                                                                fontWeight: "600",
+                                                                                minWidth: "90px",
+                                                                                background: attendance[student.id] === "Present" ? "#16a34a" : undefined,
+                                                                                borderColor: attendance[student.id] === "Present" ? "#16a34a" : undefined
+                                                                            }}
+                                                                            onClick={() => toggleAttendance(student.id, "Present")}>
+                                                                            ✓ Present
+                                                                        </button>
+                                                                        <button
+                                                                            className={attendance[student.id] === "Absent" ? "danger" : "secondary"}
+                                                                            style={{
+                                                                                padding: "6px 16px",
+                                                                                fontSize: "13px",
+                                                                                fontWeight: "600",
+                                                                                minWidth: "90px"
+                                                                            }}
+                                                                            onClick={() => toggleAttendance(student.id, "Absent")}>
+                                                                            ✕ Absent
+                                                                        </button>
+                                                                    </div>
+                                                                </td>
+                                                            </tr>
+                                                        ))}
+                                                    </tbody>
+                                                </table>
+                                            </div>
 
-                                            </tr>
-                                        )
+                                            <div style={{ marginTop: "20px", padding: "0 24px 24px", display: "flex", gap: "12px", alignItems: "center" }}>
+                                                <button className="primary" style={{ padding: "12px 28px", fontSize: "15px" }} onClick={saveAttendance} disabled={saving}>
+                                                    {saving ? "⏳ Saving..." : "💾 Save Attendance"}
+                                                </button>
+                                                {Object.keys(attendance).length === filteredStudents.length && (
+                                                    <span style={{ color: "#16a34a", fontWeight: "600", fontSize: "14px" }}>
+                                                        ✓ All students marked
+                                                    </span>
+                                                )}
+                                            </div>
+                                        </>
                                     )}
-
-                                </tbody>
-
-                            </table>
-
-                        </div>
-                    )}
-
-                </section>
-
-                {/* ==================================
-                    ATTENDANCE
-                ================================== */}
-		{selectedClass && (
-    <div
-        style={{
-            marginBottom: "15px",
-            padding: "15px",
-            borderRadius: "8px",
-            background: "#f3f4f6"
-        }}
-    >
-        <strong>
-            Selected Class:
-        </strong>{" "}
-        {selectedClass.subject_code}
-        {" — "}
-        {selectedClass.subject_name}
-        {" | Division "}
-        {selectedClass.division}
-    </div>
-)}
-
-                <section className="panel">
-
-                    <div className="panel-head">
-
-                        <div>
-
-                            <h2>
-                                Mark Attendance
-                            </h2>
-			    {selectedClass && (
-    <p style={{ marginTop: "8px", fontWeight: "600" }}>
-        {selectedClass.subject_code} —{" "}
-        {selectedClass.subject_name}
-        {" | "}
-        Division {selectedClass.division}
-        {" | "}
-        {selectedClass.start_time?.substring(0, 5)}
-        {" - "}
-        {selectedClass.end_time?.substring(0, 5)}
-    </p>
-    
-)}
-			    {selectedClass && (
-    <p className="muted">
-    {selectedClass
-        ? `Marking attendance for ${selectedClass.subject_code} — ${selectedClass.subject_name}, Division ${selectedClass.division}.`
-        : "Select a class and date to mark attendance."}
-</p>
-)}
-
-                            <p className="muted">
-                                Select a subject and date.
-                                Previous missed classes can
-                                also be marked or corrected.
-                            </p>
-
-                        </div>
-
-                    </div>
-
-                    {/* CONTROLS */}
-
-                    <div
-                        style={{
-                            display: "grid",
-                            gridTemplateColumns:
-                                "1fr 1fr",
-                            gap: "20px",
-                            marginBottom: "25px"
-                        }}
-                    >
-
-                        {/* SUBJECT */}
-
-                        <div className="form-group">
-
-                            <label>
-                                Subject
-                            </label>
-
-                            <select
-                                value={
-                                    selectedSubject
-                                }
-				disabled={!!selectedClass}
-                                onChange={(e) => {
-                                    setSelectedSubject(
-                                        e.target.value
-                                    );
-
-                                    setMessage("");
-                                    setError("");
-                                }}
-                                style={{
-                                    width: "100%",
-                                    padding: "12px",
-                                    borderRadius: "8px",
-                                    border:
-                                        "1px solid #ddd"
-                                }}
-                            >
-
-                                <option value="">
-                                    Select Subject
-                                </option>
-
-                                {subjects.map(
-                                    (subject) => (
-                                        <option
-                                            key={
-                                                subject.id
-                                            }
-                                            value={
-                                                subject.id
-                                            }
-                                        >
-                                            {
-                                                subject.subject_code
-                                            }
-                                            {" - "}
-                                            {
-                                                subject.subject_name
-                                            }
-                                        </option>
-                                    )
-                                )}
-
-                            </select>
-
-                        </div>
-
-                        {/* DATE */}
-
-                        <div className="form-group">
-
-                            <label>
-                                Attendance Date
-                            </label>
-
-                            <input
-                                type="date"
-                                value={date}
-                                max={
-                                    new Date()
-                                        .toISOString()
-                                        .split("T")[0]
-                                }
-                                onChange={(e) => {
-                                    setDate(
-                                        e.target.value
-                                    );
-
-                                    setMessage("");
-                                    setError("");
-                                }}
-                                style={{
-                                    width: "100%",
-                                    boxSizing:
-                                        "border-box",
-                                    padding: "12px",
-                                    borderRadius: "8px",
-                                    border:
-                                        "1px solid #ddd"
-                                }}
-                            />
-
-                            <small
-                                style={{
-                                    display: "block",
-                                    marginTop: "6px",
-                                    color: "#666"
-                                }}
-                            >
-                                You can select today or
-                                any previous date.
-                            </small>
-
-                        </div>
-
-                    </div>
-
-                    {/* LOADING EXISTING */}
-
-                    {loadingAttendance && (
-                        <div
-                            style={{
-                                padding: "10px",
-                                marginBottom: "15px"
-                            }}
-                        >
-                            Loading existing attendance...
-                        </div>
-                    )}
-
-                    {/* QUICK ACTIONS */}
-
-                    <div
-                        style={{
-                            display: "flex",
-                            gap: "10px",
-                            marginBottom: "25px"
-                        }}
-                    >
-
-                        <button
-                            className="secondary"
-                            onClick={
-                                markAllPresent
-                            }
-                            disabled={
-                                loadingAttendance
-                            }
-                        >
-                            Mark All Present
-                        </button>
-
-                        <button
-                            className="secondary"
-                            onClick={
-                                markAllAbsent
-                            }
-                            disabled={
-                                loadingAttendance
-                            }
-                        >
-                            Mark All Absent
-                        </button>
-
-                    </div>
-
-                    {/* ERROR */}
-
-                    {error && (
-                        <div className="error-message">
-                            {error}
-                        </div>
-                    )}
-
-                    {/* SUCCESS */}
-
-                    {message && (
-                        <div
-                            className="success"
-                            style={{
-                                padding: "12px",
-                                marginBottom: "20px",
-                                borderRadius: "8px"
-                            }}
-                        >
-                            {message}
-                        </div>
-                    )}
-
-                    {/* STUDENT TABLE */}
-
-                    <div className="table-wrap">
-
-                        <table>
-
-                            <thead>
-                                <tr>
-                                    <th>Roll No</th>
-                                    <th>Student Name</th>
-                                    <th>Division</th>
-                                    <th>Status</th>
-                                </tr>
-                            </thead>
-
-                            <tbody>
-
-                                {students.length === 0 ? (
-
-                                    <tr>
-                                        <td
-                                            colSpan="4"
-                                            style={{
-                                                textAlign:
-                                                    "center"
-                                            }}
-                                        >
-                                            No students found.
-                                        </td>
-                                    </tr>
-
-                                ) : (
-
-                                    filteredStudents.map(
-                                        (student) => (
-
-                                            <tr
-                                                key={
-                                                    student.id
-                                                }
-                                            >
-
-                                                <td>
-                                                    <strong>
-                                                        {
-                                                            student.roll_no
-                                                        }
-                                                    </strong>
-                                                </td>
-
-                                                <td>
-                                                    {
-                                                        student.name
-                                                    }
-                                                </td>
-
-                                                <td>
-                                                    {
-                                                        student.division
-                                                    }
-                                                </td>
-
-                                                <td>
-
-                                                    <div
-                                                        style={{
-                                                            display:
-                                                                "flex",
-                                                            gap:
-                                                                "8px"
-                                                        }}
-                                                    >
-
-                                                        <button
-                                                            type="button"
-                                                            onClick={() =>
-                                                                setStudentAttendance(
-                                                                    student.id,
-                                                                    "Present"
-                                                                )
-                                                            }
-                                                            disabled={
-                                                                loadingAttendance
-                                                            }
-                                                            style={{
-                                                                padding:
-                                                                    "8px 14px",
-                                                                borderRadius:
-                                                                    "7px",
-                                                                border:
-                                                                    "none",
-                                                                cursor:
-                                                                    "pointer",
-                                                                background:
-                                                                    attendance[
-                                                                        student.id
-                                                                    ] ===
-                                                                    "Present"
-                                                                        ? "#16a34a"
-                                                                        : "#e5e7eb",
-                                                                color:
-                                                                    attendance[
-                                                                        student.id
-                                                                    ] ===
-                                                                    "Present"
-                                                                        ? "white"
-                                                                        : "#333"
-                                                            }}
-                                                        >
-                                                            Present
-                                                        </button>
-
-                                                        <button
-                                                            type="button"
-                                                            onClick={() =>
-                                                                setStudentAttendance(
-                                                                    student.id,
-                                                                    "Absent"
-                                                                )
-                                                            }
-                                                            disabled={
-                                                                loadingAttendance
-                                                            }
-                                                            style={{
-                                                                padding:
-                                                                    "8px 14px",
-                                                                borderRadius:
-                                                                    "7px",
-                                                                border:
-                                                                    "none",
-                                                                cursor:
-                                                                    "pointer",
-                                                                background:
-                                                                    attendance[
-                                                                        student.id
-                                                                    ] ===
-                                                                    "Absent"
-                                                                        ? "#dc2626"
-                                                                        : "#e5e7eb",
-                                                                color:
-                                                                    attendance[
-                                                                        student.id
-                                                                    ] ===
-                                                                    "Absent"
-                                                                        ? "white"
-                                                                        : "#333"
-                                                            }}
-                                                        >
-                                                            Absent
-                                                        </button>
-
-                                                    </div>
-
-                                                </td>
-
-                                            </tr>
-
-                                        )
-                                    )
-
-                                )}
-
-                            </tbody>
-
-                        </table>
-
-                    </div>
-
-                    {/* SAVE BUTTON */}
-
-                    <div
-                        style={{
-                            display: "flex",
-                            justifyContent:
-                                "flex-end",
-                            marginTop: "25px"
-                        }}
-                    >
-
-                        <button
-                            className="primary"
-                            onClick={
-                                saveAttendance
-                            }
-                            disabled={
-    saving ||
-    loadingAttendance ||
-    !selectedClass
-}
-                        >
-                            {saving
-                                ? "Saving..."
-                                : "Save Attendance"}
-                        </button>
-
-                    </div>
-
-                </section>
-
+                                </section>
+                            </>
+                        )}
+
+                        {/* REPORTS */}
+                        <section className="export-card" style={{ marginTop: "24px" }}>
+                            <div className="panel-head"><div><h2>📊 Download Reports</h2><p className="muted">Export attendance data as Excel files.</p></div></div>
+                            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "24px", padding: "24px" }}>
+                                <div style={{ border: "1px solid #e5e7eb", borderRadius: "12px", padding: "24px", textAlign: "center" }}>
+                                    <h3 style={{ marginBottom: "8px" }}>📅 Daily Report</h3>
+                                    <p className="muted" style={{ marginBottom: "16px" }}>Today's attendance — all classes, present/absent counts.</p>
+                                    <a href={"http://localhost:5000/api/reports/faculty/daily/" + (subjects[0]?.faculty_id || "") + "?date=" + date}
+                                        download style={{ display: "inline-block", padding: "10px 20px", background: "#4f46e5", color: "white", borderRadius: "8px", textDecoration: "none", fontWeight: "600" }}>
+                                        Download Daily Excel
+                                    </a>
+                                </div>
+                                <div style={{ border: "1px solid #e5e7eb", borderRadius: "12px", padding: "24px", textAlign: "center" }}>
+                                    <h3 style={{ marginBottom: "8px" }}>📊 Overall Report</h3>
+                                    <p className="muted" style={{ marginBottom: "16px" }}>Complete attendance history across all days.</p>
+                                    <a href={"http://localhost:5000/api/reports/faculty/overall/" + (subjects[0]?.faculty_id || "")}
+                                        download style={{ display: "inline-block", padding: "10px 20px", background: "#4f46e5", color: "white", borderRadius: "8px", textDecoration: "none", fontWeight: "600" }}>
+                                        Download Overall Excel
+                                    </a>
+                                </div>
+                            </div>
+                        </section>
+                    </>
+                )}
+
+                {/* ========== MY CLASSES + BELOW 75% ========== */}
+                {activeTab === "classes" && (
+                    <>
+                        <section className="panel">
+                            <div className="panel-head"><div><h2>My Classes</h2><p className="muted">All classes assigned to you through the timetable.</p></div></div>
+                            {facultyTimetable.length === 0 ? (
+                                <p className="muted" style={{ padding: "20px" }}>No timetable classes assigned.</p>
+                            ) : (
+                                <div className="table-wrap">
+                                    <table>
+                                        <thead><tr><th>Day</th><th>Time</th><th>Subject</th><th>Division</th><th>Room</th></tr></thead>
+                                        <tbody>
+                                            {facultyTimetable.map(item => (
+                                                <tr key={item.id}>
+                                                    <td>{item.day_of_week}</td>
+                                                    <td>{item.start_time?.substring(0,5)} - {item.end_time?.substring(0,5)}</td>
+                                                    <td><strong>{item.subject_code}</strong><br/><span className="muted">{item.subject_name}</span></td>
+                                                    <td>{item.division}</td>
+                                                    <td>{item.room || "TBD"}</td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            )}
+                        </section>
+
+                        <section className="panel" style={{ borderLeft: belowThreshold.length > 0 ? "4px solid #dc2626" : "4px solid #16a34a", marginTop: "24px" }}>
+                            <div className="panel-head">
+                                <div>
+                                    <h2>Students Below 75% Attendance</h2>
+                                    <p className="muted">{belowThreshold.length > 0 ? belowThreshold.length + " students need to attend more classes." : "All students are above the 75% threshold."}</p>
+                                </div>
+                            </div>
+                            {belowThreshold.length === 0 ? (
+                                <div style={{ padding: "40px", textAlign: "center" }}>
+                                    <h3 style={{ color: "#16a34a" }}>✅ All students are above 75%</h3>
+                                    <p className="muted">No students are currently below the attendance threshold.</p>
+                                </div>
+                            ) : (
+                                <div className="table-wrap">
+                                    <table>
+                                        <thead><tr><th>Roll No</th><th>Name</th><th>Division</th><th>Overall %</th><th>Below in Subjects</th></tr></thead>
+                                        <tbody>
+                                            {belowThreshold.map(s => (
+                                                <tr key={s.student_id} style={{ background: "#fef2f2" }}>
+                                                    <td><strong>{s.roll_no}</strong></td>
+                                                    <td>{s.name}</td>
+                                                    <td>{s.division}</td>
+                                                    <td><strong style={{ color: "#dc2626" }}>{s.overallPercentage}%</strong></td>
+                                                    <td>
+                                                        {s.belowSubjects.map(bs => (
+                                                            <span key={bs.subject_id} style={{ display: "inline-block", background: "#fee2e2", color: "#991b1b", padding: "2px 8px", borderRadius: "4px", fontSize: "12px", marginRight: "4px", marginBottom: "4px" }}>
+                                                                {bs.subject_code}: {bs.percentage}%
+                                                            </span>
+                                                        ))}
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            )}
+                        </section>
+                    </>
+                )}
             </main>
-
         </div>
     );
 }
