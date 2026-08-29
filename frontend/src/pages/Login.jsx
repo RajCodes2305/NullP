@@ -16,9 +16,7 @@ function Login() {
     // LOGIN
     // ======================================
 
-    const handleLogin = async (e) => {
-
-        e.preventDefault();
+    const performLogin = async (loginEmail, loginPassword) => {
 
         setError("");
         setLoading(true);
@@ -36,8 +34,8 @@ function Login() {
                     },
 
                     body: JSON.stringify({
-                        email: email,
-                        password: password
+                        email: loginEmail,
+                        password: loginPassword
                     })
                 }
             );
@@ -113,6 +111,15 @@ function Login() {
 
 
         setLoading(false);
+
+
+    };
+
+
+    const handleLogin = (e) => {
+
+        e.preventDefault();
+        performLogin(email, password);
 
     };
 
@@ -269,6 +276,63 @@ function Login() {
                     <p>
                         Password: password123
                     </p>
+
+                </div>
+
+
+                {/* QUICK LOGIN BUTTONS */}
+
+                <div style={{
+                    marginTop: "20px",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "10px"
+                }}>
+
+                    <button
+                        type="button"
+                        className="login-button"
+                        onClick={() => performLogin("admin@nullsync.com", "password123")}
+                        disabled={loading}
+                        style={{
+                            background: "#6c5ce7",
+                            fontSize: "14px"
+                        }}
+                    >
+
+                        ⚡ Quick Login as Admin
+
+                    </button>
+
+                    <button
+                        type="button"
+                        className="login-button"
+                        onClick={() => performLogin("teacher@nullsync.com", "password123")}
+                        disabled={loading}
+                        style={{
+                            background: "#00b894",
+                            fontSize: "14px"
+                        }}
+                    >
+
+                        ⚡ Quick Login as Teacher
+
+                    </button>
+
+                    <button
+                        type="button"
+                        className="login-button"
+                        onClick={() => performLogin("student@nullsync.com", "password123")}
+                        disabled={loading}
+                        style={{
+                            background: "#0984e3",
+                            fontSize: "14px"
+                        }}
+                    >
+
+                        ⚡ Quick Login as Student
+
+                    </button>
 
                 </div>
 
