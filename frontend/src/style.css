@@ -638,7 +638,8 @@ ul {
    11. STAT CARDS
 ========================================================= */
 
-.stats {
+.stats,
+.stats-grid {
     display: grid;
 
     grid-template-columns:
@@ -1123,30 +1124,46 @@ select:focus {
 
 
 /* =========================================================
-   24. MOBILE SIDEBAR
+   24. MOBILE MENU BASE (hamburger + overlay)
 ========================================================= */
 
-@media (max-width: 900px) {
+.hamburger-btn {
+    display: none;
+}
+
+.sidebar-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.45);
+    z-index: 99;
+    backdrop-filter: blur(2px);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 0.3s ease, visibility 0.3s ease;
+}
+
+
+/* =========================================================
+   25. TABLET SIDEBAR (icon-only, 900px → 769px)
+========================================================= */
+
+@media (max-width: 900px) and (min-width: 769px) {
 
     .sidebar {
         width: 72px;
-
         padding: 18px 9px;
     }
 
     .sidebar .brand {
         font-size: 0;
-
         text-align: center;
     }
 
     .sidebar .brand::after {
         content: "NS";
-
         font-size: 20px;
-
         font-weight: 800;
-
         color: white;
     }
 
@@ -1156,129 +1173,545 @@ select:focus {
 
     .sidebar nav button {
         font-size: 0;
-
         text-align: center;
-
         padding: 13px 5px;
     }
 
     .sidebar nav button::before {
         content: "•";
-
         font-size: 24px;
     }
 
     .logout {
         font-size: 0;
-
         text-align: center;
     }
 
     .logout::before {
         content: "↪";
-
         font-size: 20px;
     }
 
     .main {
         margin-left: 72px;
-
         width: calc(100% - 72px);
-
         padding: 22px;
     }
 
-    .stats {
-        grid-template-columns:
-            repeat(2, minmax(0, 1fr));
+    .stats,
+    .stats-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
 
 
 /* =========================================================
-   25. TABLET
+   26. MOBILE DRAWER (<768px)
 ========================================================= */
 
-@media (max-width: 650px) {
+@media (max-width: 768px) {
 
-    .main {
-        padding: 16px;
+    /* --- Hamburger button --- */
+
+    .hamburger-btn {
+        display: flex;
+        position: fixed;
+        top: 14px;
+        left: 14px;
+        z-index: 201;
+        width: 44px;
+        height: 44px;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        gap: 5px;
+        background: var(--white);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        cursor: pointer;
+        box-shadow: var(--shadow);
     }
 
+    .hamburger-btn span {
+        display: block;
+        width: 20px;
+        height: 2px;
+        background: var(--text);
+        border-radius: 2px;
+        transition: 0.3s;
+    }
+
+    .hamburger-btn.open span:nth-child(1) {
+        transform: rotate(45deg) translate(5px, 5px);
+    }
+
+    .hamburger-btn.open span:nth-child(2) {
+        opacity: 0;
+    }
+
+    .hamburger-btn.open span:nth-child(3) {
+        transform: rotate(-45deg) translate(5px, -5px);
+    }
+
+    /* --- Overlay --- */
+
+    .app-shell.sidebar-open .sidebar-overlay {
+        opacity: 1;
+        visibility: visible;
+        pointer-events: auto;
+    }
+
+    /* --- Sidebar as slide-out drawer --- */
+
+    .sidebar {
+        width: 260px !important;
+        padding: 25px 16px !important;
+        transform: translateX(-100%);
+        transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        z-index: 150;
+    }
+
+    .app-shell.sidebar-open .sidebar {
+        transform: translateX(0);
+    }
+
+    /* Restore full text in drawer */
+
+    .sidebar .brand {
+        font-size: 24px !important;
+        text-align: left !important;
+    }
+
+    .sidebar .brand::after {
+        content: none !important;
+    }
+
+    .sidebar nav button {
+        font-size: 14px !important;
+        text-align: left !important;
+        padding: 12px 13px !important;
+    }
+
+    .sidebar nav button::before {
+        content: none !important;
+    }
+
+    .role-pill {
+        display: inline-block !important;
+    }
+
+    .logout {
+        font-size: 14px !important;
+        text-align: left !important;
+    }
+
+    .logout::before {
+        content: none !important;
+    }
+
+    /* --- Main content full-width --- */
+
+    .main {
+        margin-left: 0 !important;
+        width: 100% !important;
+        padding: 72px 16px 16px !important;
+    }
+
+    /* --- Page header --- */
+
     .page-header {
-        align-items: flex-start;
+        flex-direction: column !important;
+        align-items: flex-start !important;
+        gap: 8px;
     }
 
     .page-header h1 {
-        font-size: 24px;
+        font-size: 22px !important;
     }
 
     .user-mini {
-        display: none;
+        display: none !important;
     }
 
+    /* --- Stats grid --- */
+
+    .stats,
+    .stats-grid {
+        grid-template-columns: repeat(2, 1fr) !important;
+        gap: 12px !important;
+    }
+
+    .stat-card {
+        padding: 16px;
+    }
+
+    .stat-card strong {
+        font-size: 24px !important;
+    }
+
+    /* --- Panels --- */
+
     .panel {
-        padding: 18px;
+        padding: 16px !important;
     }
 
     .panel-head {
-        flex-direction: column;
-
-        align-items: flex-start;
+        flex-direction: column !important;
+        align-items: flex-start !important;
+        gap: 12px;
     }
 
-    .hero-stat {
-        display: block;
+    /* --- Hero stat --- */
 
-        padding: 22px;
+    .hero-stat {
+        display: block !important;
+        padding: 20px !important;
+        gap: 0;
     }
 
     .hero-stat strong {
-        font-size: 38px;
+        font-size: 36px !important;
+    }
+
+    /* --- Tables scrollable --- */
+
+    .table-wrap {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    /* --- Touch-friendly targets --- */
+
+    .sidebar nav button,
+    .sidebar .logout,
+    .primary,
+    .secondary,
+    .danger,
+    .danger-btn {
+        min-height: 44px;
+    }
+
+    /* --- Card grids single-column --- */
+
+    .class-grid {
+        grid-template-columns: 1fr !important;
+    }
+
+    .attendance-grid {
+        grid-template-columns: 1fr !important;
+    }
+
+    /* --- Inline grid overrides (admin overview, export cards, etc.) --- */
+
+    .panel > div[style*="repeat(3"],
+    .panel > div[style*="repeat(4"] {
+        grid-template-columns: 1fr !important;
+        gap: 12px !important;
+    }
+
+    .export-card > div[style*="1fr 1fr"] {
+        grid-template-columns: 1fr !important;
+    }
+
+    /* --- Faculty dashboard flex rows --- */
+
+    .panel div[style*="padding: 0 24px"] {
+        padding-left: 16px !important;
+        padding-right: 16px !important;
+    }
+
+    .panel div[style*="padding: 0 24px 24px"] {
+        padding-left: 16px !important;
+        padding-right: 16px !important;
+        padding-bottom: 16px !important;
+    }
+
+    /* --- Selected class info bar (faculty) --- */
+
+    div[style*="borderLeft: 4px solid var(--primary)"][style*="display: flex"] {
+        flex-direction: column !important;
+        gap: 10px;
+        align-items: flex-start !important;
+    }
+
+    div[style*="borderLeft: 4px solid var(--primary)"][style*="display: flex"] button {
+        align-self: flex-end;
+    }
+
+    /* --- Student/Faculty attendance flex row --- */
+
+    .panel div[style*="display: flex"][style*="gap: 10px"] {
+        flex-wrap: wrap;
+    }
+
+    /* --- Date picker row (faculty attendance) --- */
+
+    .panel div[style*="display: flex"][style*="align-items: center"][style*="gap: 12px"] {
+        flex-wrap: wrap;
+    }
+
+    .panel div[style*="display: flex"][style*="align-items: center"][style*="gap: 12px"] span.muted {
+        width: 100%;
+        margin-top: 4px;
+    }
+
+    /* --- Export card inner padding --- */
+
+    .export-card > div[style*="padding: 24px"] {
+        padding: 16px !important;
+    }
+
+    /* --- Home page mobile --- */
+
+    .home-hero {
+        grid-template-columns: 1fr !important;
+        padding: 40px 16px !important;
+        text-align: center;
+    }
+
+    .home-hero h1 {
+        font-size: 28px !important;
+    }
+
+    .home-hero-sub {
+        margin: 16px auto 0;
+    }
+
+    .hero-card-1,
+    .hero-card-2,
+    .hero-card-3 {
+        transform: none !important;
+    }
+
+    .hero-card {
+        width: 100% !important;
+    }
+
+    .home-nav-inner {
+        height: auto !important;
+        padding: 12px 0;
+    }
+
+    .home-section {
+        padding: 48px 16px !important;
+    }
+
+    .home-section-title {
+        font-size: 26px !important;
+    }
+
+    .home-section-sub {
+        font-size: 15px !important;
+        margin-bottom: 32px !important;
+    }
+
+    .home-features-grid {
+        grid-template-columns: 1fr !important;
+    }
+
+    .home-about-grid {
+        grid-template-columns: 1fr !important;
+    }
+
+    .home-contact-grid {
+        grid-template-columns: 1fr !important;
+    }
+
+    .home-cta {
+        padding: 48px 16px !important;
+    }
+
+    .home-cta h2 {
+        font-size: 26px !important;
+    }
+
+    .home-footer-inner {
+        flex-direction: column !important;
+        gap: 16px !important;
+        text-align: center;
+    }
+
+    .home-hero-content > div:last-child {
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .home-cta > div {
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .home-cta > div > button,
+    .home-hero-content > div:last-child > button {
+        width: 100%;
+    }
+
+    /* --- Signup mobile --- */
+
+    .signup-page {
+        padding: 16px 12px !important;
+        align-items: flex-start !important;
+    }
+
+    .signup-card {
+        padding: 24px 18px !important;
+    }
+
+    .form-row {
+        flex-direction: column !important;
+        gap: 16px !important;
+    }
+
+    .role-options {
+        grid-template-columns: 1fr !important;
+    }
+
+    /* --- Login mobile --- */
+
+    .login-page {
+        padding: 16px !important;
+    }
+
+    .login-card {
+        padding: 24px 18px !important;
+    }
+
+    /* --- Forms single-column --- */
+
+    .timetable-form {
+        grid-template-columns: 1fr !important;
+    }
+
+    /* --- Empty & loading --- */
+
+    .empty-state {
+        padding: 30px 16px;
+    }
+
+    .loading {
+        min-height: 200px;
+    }
+
+    /* --- Demo box --- */
+
+    .demo-box {
+        flex-direction: column;
+        align-items: flex-start;
     }
 }
 
 
 /* =========================================================
-   26. MOBILE
+   27. SMALL MOBILE (<480px)
 ========================================================= */
 
 @media (max-width: 480px) {
 
-    .login-card {
-        padding: 25px 20px;
+    .stats,
+    .stats-grid {
+        grid-template-columns: 1fr !important;
     }
 
-    .brand.big {
-        font-size: 34px;
+    .stat-card {
+        padding: 14px;
     }
 
-    .stats {
-        grid-template-columns: 1fr;
-    }
-
-    .class-grid {
-        grid-template-columns: 1fr;
-    }
-
-    .attendance-grid {
-        grid-template-columns: 1fr;
+    .stat-card strong {
+        font-size: 22px !important;
     }
 
     .main {
-        padding: 12px;
+        padding: 64px 12px 12px !important;
     }
 
     .panel {
-        padding: 15px;
-    }
-
-    .page-header {
-        margin-bottom: 20px;
+        padding: 14px !important;
     }
 
     .page-header h1 {
-        font-size: 22px;
+        font-size: 20px !important;
+    }
+
+    .login-card {
+        padding: 20px 16px !important;
+    }
+
+    .login-button {
+        padding: 14px;
+        font-size: 15px;
+    }
+
+    .table-actions {
+        flex-direction: column;
+        gap: 6px;
+    }
+
+    .table-actions .secondary,
+    .table-actions .danger {
+        width: 100%;
+        text-align: center;
+        padding: 10px;
+    }
+
+    .attendance-card strong {
+        font-size: 26px;
+    }
+
+    .hero-stat strong {
+        font-size: 32px;
+    }
+
+    .class-block {
+        min-height: 60px;
+        padding: 8px;
+    }
+
+    .class-code {
+        font-size: 11px;
+    }
+
+    .class-name {
+        font-size: 12px;
+    }
+
+    .signup-card {
+        padding: 20px 16px !important;
+    }
+
+    .signup-logo {
+        font-size: 26px !important;
+    }
+
+    .signup-heading h1 {
+        font-size: 22px !important;
+    }
+
+    .home-section-title {
+        font-size: 22px !important;
+    }
+
+    .home-hero h1 {
+        font-size: 24px !important;
+    }
+
+    .home-feature-card {
+        padding: 24px !important;
+    }
+
+    .home-contact-card {
+        padding: 24px !important;
+    }
+
+    .form-group input,
+    .form-group select,
+    .timetable-form-group input,
+    .timetable-form-group select {
+        padding: 14px 12px;
+        font-size: 16px;
+    }
+
+    .brand.big {
+        font-size: 30px !important;
     }
 }
 

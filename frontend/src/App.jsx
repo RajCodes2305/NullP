@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 
 
@@ -92,6 +92,79 @@ function ProtectedRoute({ role, children }) {
 // ==========================================
 
 function App() {
+
+    // ==========================================
+    // MOBILE MENU TOGGLE
+    // ==========================================
+
+    useEffect(() => {
+
+        const setupMobileMenu = () => {
+
+            document.querySelectorAll(".app-shell").forEach((shell) => {
+
+                // Skip if hamburger already exists on this shell
+                if (shell.querySelector(".hamburger-btn")) return;
+
+                const sidebar = shell.querySelector(".sidebar");
+                if (!sidebar) return;
+
+                // Create hamburger button
+                const btn = document.createElement("button");
+                btn.className = "hamburger-btn";
+                btn.innerHTML = "<span></span><span></span><span></span>";
+                btn.setAttribute("aria-label", "Toggle menu");
+                shell.insertBefore(btn, shell.firstChild);
+
+                // Create overlay
+                const overlay = document.createElement("div");
+                overlay.className = "sidebar-overlay";
+                shell.insertBefore(overlay, sidebar);
+
+                // Toggle handler
+                const toggle = () => {
+                    const isOpen = shell.classList.toggle("sidebar-open");
+                    btn.classList.toggle("open", isOpen);
+                    document.body.style.overflow = isOpen ? "hidden" : "";
+                };
+
+                btn.addEventListener("click", toggle);
+
+                overlay.addEventListener("click", () => {
+                    shell.classList.remove("sidebar-open");
+                    btn.classList.remove("open");
+                    document.body.style.overflow = "";
+                });
+
+                // Close sidebar when any nav button is clicked (event delegation)
+                sidebar.addEventListener("click", (e) => {
+                    const clicked = e.target.closest("button");
+                    if (!clicked) return;
+                    // Small delay so React onClick handlers fire first
+                    requestAnimationFrame(() => {
+                        shell.classList.remove("sidebar-open");
+                        btn.classList.remove("open");
+                        document.body.style.overflow = "";
+                    });
+                });
+
+            });
+
+        };
+
+        setupMobileMenu();
+
+        // Re-run on DOM changes (React route transitions)
+        const observer = new MutationObserver(setupMobileMenu);
+        observer.observe(document.getElementById("root"), {
+            childList: true,
+            subtree: true
+        });
+
+        return () => observer.disconnect();
+
+    }, []);
+
 
     return (
 
